@@ -7,7 +7,7 @@ const {
   controllerConfig, parameterChanges, parameterLabel, plausibleLogEntries, hotWaterEvidence,
   coolingCounterState, coolingCounterRunning, readBack, writeLogLine, errorText, errorHint,
   newErrors, faultyReading, hotWaterTargetParameter, hotWaterMaximum, clampHotWaterTarget, hotWaterDialMaximum,
-  hotWaterSetpoint, HOTWATER_STATES, droppedBelow, roseAbove,
+  hotWaterSetpoint, HOTWATER_STATES, droppedBelow, roseAbove, startupSummary,
 } = require('../../lib/luxtronik-codes');
 const { CALCULATIONS, PARAMETERS } = require('../../lib/luxtronik-registers');
 
@@ -918,6 +918,8 @@ class LuxtronikHeatpumpDevice extends Device {
       this.log('=== Luxtronik Daten (Erstabfrage) ===');
       this.log('values:', JSON.stringify(v, null, 2));
       this.log('parameters:', JSON.stringify(p, null, 2));
+      // Nach dem Dump, damit sie es in einen Diagnosebericht schafft, siehe startupSummary().
+      this.log(`Zusammenfassung: ${startupSummary(v, this._rawParameters)}`);
       this._dataDumped = true;
     }
 

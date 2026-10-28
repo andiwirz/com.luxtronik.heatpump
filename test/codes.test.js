@@ -378,6 +378,30 @@ test('controllerConfig nennt Raumeinheit und Regelungsart samt Rohwert', () => {
     'Raumeinheit=RFV (P0033=1), Regelungsart=Analog-Eingang (P0103=2)');
 });
 
+test('startupSummary fasst die wichtigsten Einstellungen in einer Zeile zusammen', () => {
+  // Vom Diagnosebericht einer LWD90V kam nur das Ende des Daten-Dumps an, die
+  // Heizungskorrektur nicht. Werte wie dort: Homescreen auf −5, flache Heizkurve.
+  const raw = Object.assign(new Array(1100).fill(0), {
+    1: -50, 3: 0, 4: 1, 11: 280, 12: 225, 33: 0, 74: 50, 103: 0, 108: 0, 2: 470, 105: 480, 700: 165, 973: 550,
+  });
+  const line = codes.startupSummary({ firmware: 'V3.88.0', typeHeatpump: 'LWD90V', raw_rbe_version: 0 }, raw);
+  assert.strictEqual(line, [
+    'Firmware V3.88.0, LWD90V',
+    'Raumeinheit=keine (P0033=0), Regelungsart=Heizkurve (P0103=0)',
+    'Heizungskorrektur -5 °C (P0001)',
+    'Heizkurve Endpunkt 28 °C, Parallelverschiebung 22.5 °C',
+    'Heizgrenze 16.5 °C',
+    'Betriebsart Heizung Automatik, Warmwasser Zuheizer, Kühlung Aus',
+    'Warmwasser-Soll 47 °C (P0002), max. 55 °C (P0973), Hysterese 5 K',
+  ].join(' · '));
+  // Ab Firmware x.88.3 zählt P0105; fehlende Register stehen als "?" da.
+  const current = codes.startupSummary({ firmware: 'V1.89.0' }, Object.assign([], { 105: 510 }));
+  assert.match(current, /^Firmware V1\.89\.0 · /);
+  assert.match(current, /Warmwasser-Soll 51 °C \(P0105\), max\. nicht gemeldet \(P0973\), Hysterese \?$/);
+  assert.match(current, /Heizungskorrektur \? \(P0001\)/);
+  assert.match(codes.startupSummary(null, null), /^Firmware unbekannt · Raumeinheit=nicht gemeldet/);
+});
+
 test('controllerConfig: eine RBE ab Firmware 2.0 ist eine RBE Plus', () => {
   // Mit einer RBE Plus gilt ein Raumsollwert statt der Korrektur P0001 — die
   // Grenze muss also genau sitzen. C0258 = Major × 100 + Minor.

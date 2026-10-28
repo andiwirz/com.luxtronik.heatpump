@@ -213,6 +213,21 @@ test('ein Schreibvorgang aus der Abfrage wartet nicht auf sie', async () => {
   assert.strictEqual(dev._pollTimeout, null, 'Notstopp der Abfrage aufgehoben');
 });
 
+test('die Zusammenfassung steht nach dem Daten-Dump der ersten Abfrage', () => {
+  // Ein Diagnosebericht enthält nur das Ende des Logs. Vor dem Dump geschrieben,
+  // käme sie dort nie an.
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const { ROOT } = require('./helpers');
+  const src = fs.readFileSync(path.join(ROOT, 'drivers/luxtronik-heatpump/device.js'), 'utf8').replace(/\r\n/g, '\n');
+  const start = src.indexOf('  async _processData(data) {');
+  const body = src.slice(start, src.indexOf('\n  }\n', start));
+  const dump = body.indexOf('this.log(\'parameters:\', JSON.stringify(p, null, 2));');
+  const summary = body.indexOf('this.log(`Zusammenfassung: ${startupSummary(v, this._rawParameters)}`);');
+  const once = body.indexOf('this._dataDumped = true;');
+  assert.ok(dump > 0 && summary > dump && once > summary, 'nach dem Dump, im selben einmaligen Block');
+});
+
 test('_processData und die Aufsicht der Schnellladung warten auf keinen Schreibvorgang', () => {
   const fs = require('node:fs');
   const path = require('node:path');
