@@ -261,7 +261,7 @@
       },
       "min": -5,
       "max": 5,
-      "step": 0.5,
+      "step": 0.1,
       "preventInsights": true,
       "preventTag": true
     },

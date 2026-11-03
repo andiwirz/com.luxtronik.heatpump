@@ -16,6 +16,7 @@ const {
   hotWaterDialMaximum,
 } = require('../lib/luxtronik-codes');
 const { PARAMETERS } = require('../lib/luxtronik-registers');
+const { value2LuxtronikSetTemperatureValue } = require('../lib/luxtronik2/utils');
 
 const app = JSON.parse(fs.readFileSync(path.join(ROOT, 'app.json'), 'utf8'));
 const device = fs.readFileSync(path.join(ROOT, 'drivers/luxtronik-heatpump/device.js'), 'utf8');
@@ -244,6 +245,41 @@ test('der Warmwasser-Thermostat zeigt das Register, das die App schreibt', () =>
   assert.match(src, /const wwSetpoint = hotWaterSetpoint\(this\.getCapabilityValue\('firmware_version'\), ww2, ww105\);/);
   assert.match(src, /this\._syncHotWaterDial\(wwSetpoint\)/);
   assert.match(src, /hotWaterTargetParameter\(this\.getCapabilityValue\('firmware_version'\)\)/);
+});
+
+test('die Heizungskorrektur geht in Zehntelschritten an den Regler', async () => {
+  // Das Bedienteil verstellt sie in 0.5-K-Schritten, P0001 speichert aber
+  // Zehntel. Eine LWC mit V1.89.0 hielt -0.7 und hob das Rücklauf-Soll um
+  // 0.4 K. Vorher rundete die App auf 0.5 K, aus -4.3 wurde -4.5.
+  const { _setHeatingTemperatureCorrection } = extractMethod('_setHeatingTemperatureCorrection');
+  const make = () => {
+    const dev = {
+      _setHeatingTemperatureCorrection,
+      written: [],
+      shown: {},
+      _setWriteProtect: () => {},
+      _write: async (name, value) => { dev.written.push([name, value]); },
+      setCapabilityValue: async (id, value) => { dev.shown[id] = value; },
+      log: () => {},
+    };
+    return dev;
+  };
+  for (const [value, expected] of [[-0.7, -0.7], [-4.27, -4.3], [2.25, 2.3], [0.04, 0], [7, 5], [-6.2, -5]]) {
+    const dev = make();
+    await dev._setHeatingTemperatureCorrection(value);
+    assert.deepStrictEqual(dev.written, [['heating_target_temperature', expected]], String(value));
+    assert.strictEqual(dev.shown['target_temperature.heating'], expected, String(value));
+  }
+  // Jedes Zehntel von -5 bis +5 kommt als genau dieser Rohwert beim Regler an.
+  for (let raw = -50; raw <= 50; raw++) {
+    const dev = make();
+    await dev._setHeatingTemperatureCorrection(raw / 10);
+    assert.strictEqual(value2LuxtronikSetTemperatureValue(dev.written[0][1]), raw, String(raw / 10));
+  }
+  // Thermostat und Flow-Karte bieten dieselben Schritte an.
+  const card = app.flow.actions.find((c) => c.id === 'set_heating_temperature_correction');
+  assert.strictEqual(card.args.find((a) => a.name === 'value').step, 0.1);
+  assert.strictEqual(app.drivers[0].capabilitiesOptions['target_temperature.heating'].step, 0.1);
 });
 
 test('Geräteeinstellungen melden, was der Regler nicht übernommen hat', async () => {

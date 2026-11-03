@@ -1441,8 +1441,12 @@ class LuxtronikHeatpumpDevice extends Device {
     this._lastCoolingMode = String(mode);
   }
 
+  // In Zehnteln, wie P0001 sie speichert. Das Bedienteil verstellt die Korrektur
+  // in 0.5-K-Schritten, eine LWC mit V1.89.0 hielt aber auch -0.7 und hob das
+  // Rücklauf-Soll entsprechend an. Hält ein Regler den Wert nicht, scheitert
+  // _write() am Zurücklesen.
   async _setHeatingTemperatureCorrection(value) {
-    const clamped = Math.min(5, Math.max(-5, Math.round(value * 2) / 2));
+    const clamped = Math.min(5, Math.max(-5, Math.round(value * 10) / 10));
     this.log(`Setze Heizungs-Temperaturkorrektur: ${clamped} °C`);
     this._setWriteProtect('heating_temperature_correction', 120000);
     this._setWriteProtect('target_temperature.heating', 120000);
