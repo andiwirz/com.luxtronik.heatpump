@@ -963,7 +963,10 @@ class LuxtronikHeatpumpDevice extends Device {
     if (outdoorTemp !== null) this._lastOutdoorTemp = outdoorTemp;
     await this._setIfValid('measure_temp_outdoor',      outdoorTemp);
     await this._setIfValid('measure_temp_outdoor_avg',  this._n(v.temperature_outside_avg));
-    await this._setIfValid('measure_temp_flow',         this._n(v.temperature_supply));
+    const flowTemp = this._n(v.temperature_supply);
+    await this._setIfValid('measure_temp_flow',         flowTemp);
+    // Mirror → measure_temperature.heating (Thermostat-Widget Heizung Ist-Wert, kein Insights-Duplikat)
+    await this._setIfValid('measure_temperature.heating', flowTemp);
     await this._setIfValid('measure_temp_return',       this._n(v.temperature_return));
     await this._setIfValid('measure_temp_return_target',this._n(v.temperature_target_return));
     await this._setIfValid('measure_temp_hotgas',       this._n(v.temperature_hot_gas));

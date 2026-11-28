@@ -93,10 +93,13 @@ test('jede Flow-Karte im Manifest ist im Code registriert', () => {
 });
 
 test('jede Capability im Manifest wird vom Code auch beschrieben', () => {
-  const missing = drv.capabilities.filter((c) => {
-    const base = c.split('.')[0];
-    return !device.includes(`'${c}'`) && !device.includes(`'${base}'`);
-  });
+  // measure_temperature.heating, der Ist-Wert des Heizungs-Thermostats, stand
+  // von 2.0.14 bis 2.1.21 nur in der Migrationsliste. Die Prüfung liess das
+  // genügen, ebenso den Namen der Basis-Capability, die der Warmwasser-
+  // Thermostat beschreibt — der Ist-Wert blieb leer.
+  const code = device.replace(/\r\n/g, '\n').replace(/\/\/.*$/gm, '')
+    .replace(/const (?:NEW|REMOVE)_CAPABILITIES = \[[\s\S]*?\];/g, '');
+  const missing = drv.capabilities.filter((c) => !code.includes(`'${c}'`));
   assert.deepStrictEqual(missing, []);
 });
 

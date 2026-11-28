@@ -61,6 +61,26 @@ test('Protokolle und Warmwasser gehen nur geprüft auf die Kacheln', () => {
   assert.match(String(extractMethod('_hotWaterTemp')._hotWaterTemp), /v\.temperature_hot_water\b/);
 });
 
+test('der Heizungs-Thermostat zeigt als Ist-Wert die Vorlauftemperatur', () => {
+  // Titel, README und Einstellungsseite versprachen es seit 2.0.14, gesetzt
+  // wurde der Wert nie: Der Thermostat zeigte als Ist-Wert nichts.
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const { ROOT } = require('./helpers');
+  const src = fs.readFileSync(path.join(ROOT, 'drivers/luxtronik-heatpump/device.js'), 'utf8');
+  assert.strictEqual((src.match(/v\.temperature_supply\b/g) || []).length, 1, 'Vorlauftemperatur an zwei Stellen gelesen');
+  assert.match(src, /const flowTemp = this\._n\(v\.temperature_supply\);/);
+  assert.match(src, /_setIfValid\('measure_temp_flow',\s*flowTemp\)/);
+  assert.match(src, /_setIfValid\('measure_temperature\.heating',\s*flowTemp\)/);
+  // Kein zweiter Insights-Verlauf und kein zweites Flow-Token neben der
+  // Kachel Vorlauftemperatur.
+  const app = JSON.parse(fs.readFileSync(path.join(ROOT, 'app.json'), 'utf8'));
+  const options = app.drivers[0].capabilitiesOptions['measure_temperature.heating'];
+  assert.strictEqual(options.title.en, 'Flow Temperature');
+  assert.strictEqual(options.preventInsights, true);
+  assert.strictEqual(options.preventTag, true);
+});
+
 test('Timeline-Status und Warmwasserstatus gibt es in allen vier Sprachen', () => {
   // Auf einer französischen Homey stand in der Timeline "State: heating", der
   // interne Name: Die Tabelle hatte kein Französisch und fiel auf den Namen
