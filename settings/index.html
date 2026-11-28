@@ -292,7 +292,7 @@
 
     <div class="card">
       <div class="card-header"><span class="tag tag-read">Read</span><span class="card-name"><span data-lang="de">Mischkreise &amp; Solar</span><span data-lang="en">Mixing Circuits &amp; Solar</span></span></div>
-      <div class="card-desc"><span data-lang="de">Vorlauf Ist und Soll der Mischkreise MK1, MK2 und MK3 · Solarkollektor und Solarspeicher (°C). Nur auf Anlagen, die den Kreis haben. Wie alle Kacheln stehen die Werte auch als Flow-Tags zur Verfügung.</span><span data-lang="en">Flow actual and target of mixing circuits MK1, MK2 and MK3 · solar collector and solar storage (°C). Only on systems that have the circuit. Like every tile, the values are also available as flow tags.</span></div>
+      <div class="card-desc"><span data-lang="de">Vorlauf Ist und Soll der Mischkreise MK1, MK2 und MK3 · Solarkollektor und Solarspeicher (°C). Nur auf Anlagen, die den Kreis haben. Wie alle Kacheln stehen die Werte auch als Flow-Tags zur Verfügung, für Kollektor und Speicher gibt es zudem die Auslöser „stieg über" und „fiel unter".</span><span data-lang="en">Flow actual and target of mixing circuits MK1, MK2 and MK3 · solar collector and solar storage (°C). Only on systems that have the circuit. Like every tile, the values are also available as flow tags; collector and storage also have the triggers "rose above" and "dropped below".</span></div>
     </div>
 
     <div class="card">
@@ -657,7 +657,7 @@
 <!-- ══ FLOWS ══ -->
 <div id="tab-flows" class="tab-content">
   <div class="section">
-    <div class="section-title">🔵 <span data-lang="de">Auslöser (Wenn) — 17</span><span data-lang="en">Triggers (When) — 17</span></div>
+    <div class="section-title">🔵 <span data-lang="de">Auslöser (Wenn) — 21</span><span data-lang="en">Triggers (When) — 21</span></div>
     <div class="flow-item"><div class="flow-dot dot-trigger"></div><div><div class="flow-name"><span data-lang="de">Heizungs-Betriebsart geändert</span><span data-lang="en">Heating mode changed</span></div><div class="flow-desc"><span data-lang="de">Token: neue Betriebsart</span><span data-lang="en">Token: new mode</span></div></div></div>
     <div class="flow-item"><div class="flow-dot dot-trigger"></div><div><div class="flow-name"><span data-lang="de">Brauchwasser-Betriebsart geändert</span><span data-lang="en">Hot water mode changed</span></div><div class="flow-desc"><span data-lang="de">Token: neue Betriebsart</span><span data-lang="en">Token: new mode</span></div></div></div>
     <div class="flow-item"><div class="flow-dot dot-trigger"></div><div><div class="flow-name"><span data-lang="de">Kühlbetrieb-Betriebsart geändert</span><span data-lang="en">Cooling mode changed</span></div><div class="flow-desc"><span data-lang="de">Token: neue Betriebsart · nur bei freigegebener Kühlung</span><span data-lang="en">Token: new mode · only if cooling enabled</span></div></div></div>
@@ -669,6 +669,7 @@
     <div class="flow-item"><div class="flow-dot dot-trigger"></div><div><div class="flow-name"><span data-lang="de">Gerät nicht erreichbar / wieder erreichbar</span><span data-lang="en">Device unavailable / available again</span></div><div class="flow-desc"><span data-lang="de">2 Karten · „nicht erreichbar" bei Poll-Fehler, Poll-Timeout oder Watchdog, einmal pro Ausfall</span><span data-lang="en">2 cards · "unavailable" on a failed poll, a poll timeout or the watchdog, once per outage</span></div></div></div>
     <div class="flow-item"><div class="flow-dot dot-trigger"></div><div><div class="flow-name"><span data-lang="de">Aussentemperatur fiel unter / stieg über … °C</span><span data-lang="en">Outdoor temperature dropped below / rose above … °C</span></div><div class="flow-desc"><span data-lang="de">2 Karten · Schwellwert frei wählbar</span><span data-lang="en">2 cards · free threshold</span></div></div></div>
     <div class="flow-item"><div class="flow-dot dot-trigger"></div><div><div class="flow-name"><span data-lang="de">Raumtemperatur fiel unter / stieg über … °C</span><span data-lang="en">Room temperature dropped below / rose above … °C</span></div><div class="flow-desc"><span data-lang="de">2 Karten · benötigt eine Raumbedieneinheit (RBE)</span><span data-lang="en">2 cards · requires a room control unit (RBE)</span></div></div></div>
+    <div class="flow-item"><div class="flow-dot dot-trigger"></div><div><div class="flow-name"><span data-lang="de">Solarkollektor- / Solarspeicher-Temperatur fiel unter / stieg über … °C</span><span data-lang="en">Solar collector / solar storage temperature dropped below / rose above … °C</span></div><div class="flow-desc"><span data-lang="de">4 Karten · nur auf Anlagen mit Solarthermie, wählbar, sobald die Kachel erscheint</span><span data-lang="en">4 cards · only on systems with solar thermal, available once the tile appears</span></div></div></div>
   </div>
 
   <div class="section">

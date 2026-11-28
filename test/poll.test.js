@@ -315,6 +315,13 @@ test('Temperatur-Auslöser bekommen den vorigen Wert mit, jeder Flow prüft sein
   const path = require('node:path');
   const { ROOT } = require('./helpers');
   const src = fs.readFileSync(path.join(ROOT, 'drivers/luxtronik-heatpump/device.js'), 'utf8');
-  assert.strictEqual(src.split('droppedBelow(state.previous, state.temperature, args.temperature)').length - 1, 2);
-  assert.strictEqual(src.split('roseAbove(state.previous, state.temperature, args.temperature)').length - 1, 2);
+  // Jede Karte „fiel unter“ prüft mit droppedBelow(), jede „stieg über“ mit
+  // roseAbove(), auch die später hinzugekommenen.
+  const app = JSON.parse(fs.readFileSync(path.join(ROOT, 'app.json'), 'utf8'));
+  const cards = app.flow.triggers.map((t) => t.id).filter((id) => /_(?:dropped_below|rose_above)$/.test(id));
+  assert.strictEqual(cards.length, 8);
+  for (const id of cards) {
+    const check = id.endsWith('_dropped_below') ? 'droppedBelow' : 'roseAbove';
+    assert.match(src, new RegExp(`getDeviceTriggerCard\\('${id}'\\)\\s*\\.registerRunListener\\(\\(args, state\\) => ${check}\\(state\\.previous, state\\.temperature, args\\.temperature\\)\\)`), id);
+  }
 });

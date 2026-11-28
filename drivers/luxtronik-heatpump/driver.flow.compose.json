@@ -313,6 +313,142 @@
           }
         }
       ]
+    },
+    {
+      "id": "solar_collector_temp_dropped_below",
+      "$filter": "capabilities=measure_temp_solar_collector",
+      "title": {
+        "en": "Solar collector temperature dropped below",
+        "de": "Solarkollektor-Temperatur fiel unter",
+        "nl": "Zonnecollectortemperatuur daalde onder",
+        "fr": "Température capteur solaire descendue sous"
+      },
+      "titleFormatted": {
+        "en": "Solar collector temperature dropped below [[temperature]] °C",
+        "de": "Solarkollektor-Temperatur fiel unter [[temperature]] °C",
+        "nl": "Zonnecollectortemperatuur daalde onder [[temperature]] °C",
+        "fr": "Température capteur solaire descendue sous [[temperature]] °C"
+      },
+      "args": [
+        {
+          "name": "temperature",
+          "type": "number",
+          "title": {
+            "en": "Temperature (°C)",
+            "de": "Temperatur (°C)",
+            "nl": "Temperatuur (°C)",
+            "fr": "Température (°C)"
+          },
+          "placeholder": {
+            "en": "e.g. 30",
+            "de": "z.B. 30",
+            "nl": "bijv. 30",
+            "fr": "ex. 30"
+          }
+        }
+      ]
+    },
+    {
+      "id": "solar_collector_temp_rose_above",
+      "$filter": "capabilities=measure_temp_solar_collector",
+      "title": {
+        "en": "Solar collector temperature rose above",
+        "de": "Solarkollektor-Temperatur stieg über",
+        "nl": "Zonnecollectortemperatuur steeg boven",
+        "fr": "Température capteur solaire montée au-dessus de"
+      },
+      "titleFormatted": {
+        "en": "Solar collector temperature rose above [[temperature]] °C",
+        "de": "Solarkollektor-Temperatur stieg über [[temperature]] °C",
+        "nl": "Zonnecollectortemperatuur steeg boven [[temperature]] °C",
+        "fr": "Température capteur solaire montée au-dessus de [[temperature]] °C"
+      },
+      "args": [
+        {
+          "name": "temperature",
+          "type": "number",
+          "title": {
+            "en": "Temperature (°C)",
+            "de": "Temperatur (°C)",
+            "nl": "Temperatuur (°C)",
+            "fr": "Température (°C)"
+          },
+          "placeholder": {
+            "en": "e.g. 60",
+            "de": "z.B. 60",
+            "nl": "bijv. 60",
+            "fr": "ex. 60"
+          }
+        }
+      ]
+    },
+    {
+      "id": "solar_storage_temp_dropped_below",
+      "$filter": "capabilities=measure_temp_solar_storage",
+      "title": {
+        "en": "Solar storage temperature dropped below",
+        "de": "Solarspeicher-Temperatur fiel unter",
+        "nl": "Zonnebuffertemperatuur daalde onder",
+        "fr": "Température ballon solaire descendue sous"
+      },
+      "titleFormatted": {
+        "en": "Solar storage temperature dropped below [[temperature]] °C",
+        "de": "Solarspeicher-Temperatur fiel unter [[temperature]] °C",
+        "nl": "Zonnebuffertemperatuur daalde onder [[temperature]] °C",
+        "fr": "Température ballon solaire descendue sous [[temperature]] °C"
+      },
+      "args": [
+        {
+          "name": "temperature",
+          "type": "number",
+          "title": {
+            "en": "Temperature (°C)",
+            "de": "Temperatur (°C)",
+            "nl": "Temperatuur (°C)",
+            "fr": "Température (°C)"
+          },
+          "placeholder": {
+            "en": "e.g. 40",
+            "de": "z.B. 40",
+            "nl": "bijv. 40",
+            "fr": "ex. 40"
+          }
+        }
+      ]
+    },
+    {
+      "id": "solar_storage_temp_rose_above",
+      "$filter": "capabilities=measure_temp_solar_storage",
+      "title": {
+        "en": "Solar storage temperature rose above",
+        "de": "Solarspeicher-Temperatur stieg über",
+        "nl": "Zonnebuffertemperatuur steeg boven",
+        "fr": "Température ballon solaire montée au-dessus de"
+      },
+      "titleFormatted": {
+        "en": "Solar storage temperature rose above [[temperature]] °C",
+        "de": "Solarspeicher-Temperatur stieg über [[temperature]] °C",
+        "nl": "Zonnebuffertemperatuur steeg boven [[temperature]] °C",
+        "fr": "Température ballon solaire montée au-dessus de [[temperature]] °C"
+      },
+      "args": [
+        {
+          "name": "temperature",
+          "type": "number",
+          "title": {
+            "en": "Temperature (°C)",
+            "de": "Temperatur (°C)",
+            "nl": "Temperatuur (°C)",
+            "fr": "Température (°C)"
+          },
+          "placeholder": {
+            "en": "e.g. 60",
+            "de": "z.B. 60",
+            "nl": "bijv. 60",
+            "fr": "ex. 60"
+          }
+        }
+      ]
     }
   ],
   "conditions": [

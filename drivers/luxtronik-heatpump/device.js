@@ -147,6 +147,8 @@ class LuxtronikHeatpumpDevice extends Device {
     this._lastErrorState    = false;
     this._lastOutdoorTemp   = null;
     this._lastRoomTemp      = null;
+    this._lastSolarCollectorTemp = null;
+    this._lastSolarStorageTemp   = null;
     // Timestamp map: nach einem Write diese Capability für 2 Polls nicht überschreiben
     this._writeProtectUntil = {};
     // Erst nach dem ersten erfolgreichen Poll dürfen Einstellungen an den Controller
@@ -215,6 +217,16 @@ class LuxtronikHeatpumpDevice extends Device {
     this._triggerRoomTempDroppedBelow     = this.homey.flow.getDeviceTriggerCard('room_temp_dropped_below')
       .registerRunListener((args, state) => droppedBelow(state.previous, state.temperature, args.temperature));
     this._triggerRoomTempRoseAbove        = this.homey.flow.getDeviceTriggerCard('room_temp_rose_above')
+      .registerRunListener((args, state) => roseAbove(state.previous, state.temperature, args.temperature));
+    // Issue #25. Im Flow-Editor nur bei Geräten mit der Kachel ($filter in
+    // driver.flow.compose.json), ausgelöst aus _updateCircuitTiles().
+    this._triggerSolarCollectorTempDroppedBelow = this.homey.flow.getDeviceTriggerCard('solar_collector_temp_dropped_below')
+      .registerRunListener((args, state) => droppedBelow(state.previous, state.temperature, args.temperature));
+    this._triggerSolarCollectorTempRoseAbove    = this.homey.flow.getDeviceTriggerCard('solar_collector_temp_rose_above')
+      .registerRunListener((args, state) => roseAbove(state.previous, state.temperature, args.temperature));
+    this._triggerSolarStorageTempDroppedBelow   = this.homey.flow.getDeviceTriggerCard('solar_storage_temp_dropped_below')
+      .registerRunListener((args, state) => droppedBelow(state.previous, state.temperature, args.temperature));
+    this._triggerSolarStorageTempRoseAbove      = this.homey.flow.getDeviceTriggerCard('solar_storage_temp_rose_above')
       .registerRunListener((args, state) => roseAbove(state.previous, state.temperature, args.temperature));
 
     // Flow-Bedingungen und -Aktionen registriert der Treiber, einmal für alle
@@ -2340,6 +2352,20 @@ class LuxtronikHeatpumpDevice extends Device {
       && await this._hardwarePresent('measure_temp_solar_collector', solarReading(collector) ? 1 : 0);
     await this._setCapabilityConditional('measure_temp_solar_collector', collector, collectorMeasured);
     await this._setCapabilityConditional('measure_temp_solar_storage',   storage,   storageMeasured);
+
+    // „stieg über“ und „fiel unter“ melden nur, was die Kachel zeigt. Den
+    // Vergleichswert erst ab der Erkennung merken, sonst würde der erste
+    // echte Wert mit einem Platzhalter von davor verglichen.
+    if (collectorMeasured && collector !== null) {
+      await this._triggerTemperatureChange(this._lastSolarCollectorTemp, collector,
+        this._triggerSolarCollectorTempDroppedBelow, this._triggerSolarCollectorTempRoseAbove);
+      this._lastSolarCollectorTemp = collector;
+    }
+    if (storageMeasured && storage !== null) {
+      await this._triggerTemperatureChange(this._lastSolarStorageTemp, storage,
+        this._triggerSolarStorageTempDroppedBelow, this._triggerSolarStorageTempRoseAbove);
+      this._lastSolarStorageTemp = storage;
+    }
   }
 
   // Temperatur wie _n(), liefert aber null für den Wert eines nicht

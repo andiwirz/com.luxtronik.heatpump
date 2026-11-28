@@ -258,36 +258,55 @@ test('Energie- und Kühl-Kacheln bleiben, wenn ein Nachweis einmal fehlt', async
   assert.strictEqual(await unmetered._coolingDetected({ FreigabKuehl: 0, raw_hours_cooling: 0 }, { ...mixers, raw_mixer2_type: 3 }), true, 'kühlfähiger Mischkreis');
 });
 
+// _updateCircuitTiles() mit allem, was es braucht. poll() nimmt Rohwerte in
+// Zehnteln, wie der Regler sie liefert. Die Vorgaben stammen von der LWC des
+// Entwicklers (V1.89.0), die weder Mischkreis noch Solaranlage hat und
+// trotzdem Werte meldet: 75,0 °C an allen drei Vorläufen, Sollwerte für MK2
+// und MK3 (42,1 und 20,0 °C), 5,0 °C am Kollektor und 150,0 °C am Speicher.
+function circuitDevice() {
+  const shown = {};
+  const fired = [];
+  const card = (name) => ({ trigger: async (device, tokens, state) => { fired.push([name, state.previous, state.temperature]); } });
+  const device = {
+    ...dev,
+    ...extractMethod('_updateCircuitTiles', undefined, { mixerPresent, solarReading, solarStorageEvidence }),
+    ...extractMethod('_hardwarePresent'),
+    ...extractMethod('_triggerTemperatureChange'),
+    _hardwareSeen: {},
+    _lastSolarCollectorTemp: null,
+    _lastSolarStorageTemp: null,
+    _triggerSolarCollectorTempDroppedBelow: card('Kollektor fiel'),
+    _triggerSolarCollectorTempRoseAbove: card('Kollektor stieg'),
+    _triggerSolarStorageTempDroppedBelow: card('Speicher fiel'),
+    _triggerSolarStorageTempRoseAbove: card('Speicher stieg'),
+    setStoreValue: async () => {},
+    error: () => {},
+    // Angezeigt: der Wert; ausgeblendet: false.
+    _setCapabilityConditional: async (capability, value, condition) => { shown[capability] = condition ? value : false; },
+  };
+  const poll = ({ types = [0, 0, 0], mixers = {}, collector = 50, storage = 1500, hotWater = 477, solarSeconds = 0 } = {}) =>
+    device._updateCircuitTiles(
+      {
+        raw_mixer1_flow: 750, raw_mixer1_target: 0, raw_mixer2_flow: 750, raw_mixer2_target: 421,
+        raw_mixer3_flow: 750, raw_mixer3_target: 200, ...mixers,
+        raw_solar_collector: collector, raw_solar_storage: storage, raw_hot_water: hotWater,
+      },
+      { raw_mixer1_type: types[0], raw_mixer2_type: types[1], raw_mixer3_type: types[2], raw_hours_solar: solarSeconds },
+    );
+  return { shown, fired, poll };
+}
+
+// LWD90V aus Issue #25: MK2 51,5/52 °C, Kollektor 52,4 °C, Speicher 47,2 °C,
+// Warmwasser 48,9 °C. Der Typ von MK2 (P0130) steht dort auf 1.
+const ISSUE_25 = {
+  types: [0, 1, 0], mixers: { raw_mixer2_flow: 515, raw_mixer2_target: 520 },
+  collector: 524, storage: 472, hotWater: 489,
+};
+
 test('Mischkreis- und Solar-Kacheln nur auf Anlagen, die sie haben', async () => {
   // Issue #25: Eine LWD90V mit Zusatzplatine meldet MK2 und eine Solaranlage,
-  // die App zeigte keins davon. Die LWC des Entwicklers (V1.89.0) hat weder
-  // Mischkreis noch Solaranlage und meldet trotzdem Werte: 75,0 °C an allen
-  // drei Vorläufen, Sollwerte für MK2 und MK3 (42,1 und 20,0 °C), 5,0 °C am
-  // Kollektor und 150,0 °C am Speicher. Das sind die Vorgaben von poll(),
-  // Rohwerte in Zehnteln, wie der Regler sie liefert.
-  const make = () => {
-    const shown = {};
-    const device = {
-      ...dev,
-      ...extractMethod('_updateCircuitTiles', undefined, { mixerPresent, solarReading, solarStorageEvidence }),
-      ...extractMethod('_hardwarePresent'),
-      _hardwareSeen: {},
-      setStoreValue: async () => {},
-      error: () => {},
-      // Angezeigt: der Wert; ausgeblendet: false.
-      _setCapabilityConditional: async (capability, value, condition) => { shown[capability] = condition ? value : false; },
-    };
-    const poll = ({ types = [0, 0, 0], mixers = {}, collector = 50, storage = 1500, hotWater = 477, solarSeconds = 0 } = {}) =>
-      device._updateCircuitTiles(
-        {
-          raw_mixer1_flow: 750, raw_mixer1_target: 0, raw_mixer2_flow: 750, raw_mixer2_target: 421,
-          raw_mixer3_flow: 750, raw_mixer3_target: 200, ...mixers,
-          raw_solar_collector: collector, raw_solar_storage: storage, raw_hot_water: hotWater,
-        },
-        { raw_mixer1_type: types[0], raw_mixer2_type: types[1], raw_mixer3_type: types[2], raw_hours_solar: solarSeconds },
-      );
-    return { shown, poll };
-  };
+  // die App zeigte keins davon. Die LWC des Entwicklers meldet Werte, ohne die
+  // Hardware zu haben, siehe circuitDevice().
   const none = {
     measure_temp_mixer1_flow: false, measure_temp_mixer1_target: false,
     measure_temp_mixer2_flow: false, measure_temp_mixer2_target: false,
@@ -295,17 +314,12 @@ test('Mischkreis- und Solar-Kacheln nur auf Anlagen, die sie haben', async () =>
     measure_temp_solar_collector: false, measure_temp_solar_storage: false,
   };
 
-  const lwc = make();
+  const lwc = circuitDevice();
   await lwc.poll();
   assert.deepStrictEqual(lwc.shown, none, 'LWC ohne Mischkreis und Solaranlage');
 
-  // LWD90V aus Issue #25: MK2 51,5/52 °C, Kollektor 52,4 °C, Speicher 47,2 °C.
-  const lwd = make();
-  const issue25 = {
-    types: [0, 1, 0], mixers: { raw_mixer2_flow: 515, raw_mixer2_target: 520 },
-    collector: 524, storage: 472, hotWater: 489,
-  };
-  await lwd.poll(issue25);
+  const lwd = circuitDevice();
+  await lwd.poll(ISSUE_25);
   assert.deepStrictEqual(lwd.shown, {
     ...none,
     measure_temp_mixer2_flow: 51.5, measure_temp_mixer2_target: 52,
@@ -313,31 +327,61 @@ test('Mischkreis- und Solar-Kacheln nur auf Anlagen, die sie haben', async () =>
   });
   // Erkannt bleibt erkannt: ein gestörter Mischkreistyp oder ein Kollektor
   // auf genau 5,0 °C nimmt keine Kachel samt Insights-Verlauf mit.
-  await lwd.poll({ ...issue25, types: [0, 0, 0], collector: 50 });
+  await lwd.poll({ ...ISSUE_25, types: [0, 0, 0], collector: 50 });
   assert.strictEqual(lwd.shown.measure_temp_mixer2_flow, 51.5);
   assert.strictEqual(lwd.shown.measure_temp_solar_collector, 5);
 
   // Eine LWC407 mit V1.90.0 kopiert den Warmwasserfühler in den Solarspeicher.
-  const mirror = make();
+  const mirror = circuitDevice();
   await mirror.poll({ storage: 477, hotWater: 477 });
   assert.deepStrictEqual(mirror.shown, none, 'Kopie des Warmwasserfühlers');
 
   // Die Betriebszeit weist Solar auch dann nach, wenn der Speicherfühler
   // einen Platzhalter meldet; der Kollektor erscheint mit echter Messung.
-  const ran = make();
+  const ran = circuitDevice();
   await ran.poll({ collector: 351, solarSeconds: 3600 * 120 });
   assert.strictEqual(ran.shown.measure_temp_solar_collector, 35.1);
   assert.strictEqual(ran.shown.measure_temp_solar_storage, false);
 
   // Ohne Nachweis für Solar bleibt auch ein plausibler Kollektorwert aus.
-  const lone = make();
+  const lone = circuitDevice();
   await lone.poll({ collector: 234 });
   assert.strictEqual(lone.shown.measure_temp_solar_collector, false);
 
   // Ein eingerichteter Mischkreis ohne angeschlossenen Vorlauffühler (-50 °C)
   // zeigt keinen Vorlauf, aber sein Soll.
-  const unwired = make();
+  const unwired = circuitDevice();
   await unwired.poll({ types: [1, 0, 0], mixers: { raw_mixer1_flow: -500, raw_mixer1_target: 358 } });
   assert.strictEqual(unwired.shown.measure_temp_mixer1_flow, null);
   assert.strictEqual(unwired.shown.measure_temp_mixer1_target, 35.8);
+});
+
+test('Solar-Auslöser melden nur, was die Kachel zeigt', async () => {
+  // Issue #25: „Solarkollektor-Temperatur stieg über …“ und die drei anderen
+  // Karten. Ausgelöst wird mit vorigem und neuem Wert; ob die Schwelle dabei
+  // überschritten wurde, prüft jeder Flow selbst.
+  const lwc = circuitDevice();
+  await lwc.poll();
+  await lwc.poll({ collector: 0, storage: 0 });
+  await lwc.poll();
+  assert.deepStrictEqual(lwc.fired, [], 'Platzhalter einer Anlage ohne Solar');
+
+  const lwd = circuitDevice();
+  await lwd.poll(ISSUE_25);
+  assert.deepStrictEqual(lwd.fired, [], 'erste Abfrage: noch kein Vergleichswert');
+  await lwd.poll({ ...ISSUE_25, collector: 550, storage: 470 });
+  await lwd.poll({ ...ISSUE_25, collector: 550, storage: 470 });
+  assert.deepStrictEqual(lwd.fired, [['Kollektor stieg', 52.4, 55], ['Speicher fiel', 47.2, 47]]);
+
+  // Den Vergleichswert gibt es erst ab der Erkennung: Der erste echte Wert
+  // vergleicht nicht mit dem Platzhalter 5,0 °C von davor. Ein Aussetzer des
+  // Fühlers (−50 °C) löst nichts aus, danach zählt der letzte echte Wert.
+  const late = circuitDevice();
+  const ran = { solarSeconds: 3600 * 120 };
+  await late.poll();
+  await late.poll({ ...ran, collector: 351 });
+  await late.poll({ ...ran, collector: 298 });
+  await late.poll({ ...ran, collector: -500 });
+  await late.poll({ ...ran, collector: 312 });
+  assert.deepStrictEqual(late.fired, [['Kollektor fiel', 35.1, 29.8], ['Kollektor stieg', 29.8, 31.2]]);
 });

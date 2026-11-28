@@ -103,6 +103,17 @@ test('jede Capability im Manifest wird vom Code auch beschrieben', () => {
   assert.deepStrictEqual(missing, []);
 });
 
+test('die Solar-Auslöser stehen nur bei Geräten mit der Kachel zur Wahl', () => {
+  // Issue #25. Ohne Filter böte der Flow-Editor sie auch auf jeder Anlage
+  // ohne Solar an, wo sie nie auslösen.
+  const solar = app.flow.triggers.filter((t) => t.id.startsWith('solar_'));
+  assert.strictEqual(solar.length, 4);
+  for (const card of solar) {
+    const tile = card.id.startsWith('solar_collector_') ? 'measure_temp_solar_collector' : 'measure_temp_solar_storage';
+    assert.strictEqual(card.args[0].filter, `driver_id=${drv.id}&capabilities=${tile}`, card.id);
+  }
+});
+
 test('jede setzbare Capability hat einen Listener', () => {
   const setable = drv.capabilities.filter((c) => {
     const def = app.capabilities[c.split('.')[0]];
