@@ -291,6 +291,11 @@
     </div>
 
     <div class="card">
+      <div class="card-header"><span class="tag tag-read">Read</span><span class="card-name"><span data-lang="de">Mischkreise &amp; Solar</span><span data-lang="en">Mixing Circuits &amp; Solar</span></span></div>
+      <div class="card-desc"><span data-lang="de">Vorlauf Ist und Soll der Mischkreise MK1, MK2 und MK3 · Solarkollektor und Solarspeicher (°C). Nur auf Anlagen, die den Kreis haben. Wie alle Kacheln stehen die Werte auch als Flow-Tags zur Verfügung.</span><span data-lang="en">Flow actual and target of mixing circuits MK1, MK2 and MK3 · solar collector and solar storage (°C). Only on systems that have the circuit. Like every tile, the values are also available as flow tags.</span></div>
+    </div>
+
+    <div class="card">
       <div class="card-header"><span class="tag tag-read">Read</span><span class="card-name"><span data-lang="de">Weitere Werte</span><span data-lang="en">Additional Values</span></span></div>
       <div class="card-desc"><span data-lang="de">Volumenstrom (l/h) · Fehleralarm · Letzte Abfrage · Firmware-Version</span><span data-lang="en">Volume flow (l/h) · Error alarm · Last poll · Firmware version</span></div>
     </div>
@@ -321,6 +326,8 @@
           <tr><td class="key"><span data-lang="de">Kältekreis-Werte, Verdichter 2</span><span data-lang="en">Refrigerant circuit values, Compressor 2</span></td><td><span data-lang="de">Die Steuerung hat noch nie etwas anderes als null gemeldet.</span><span data-lang="en">The controller has never reported anything but zero.</span></td></tr>
           <tr><td class="key"><span data-lang="de">Raumtemperatur Ist / Soll</span><span data-lang="en">Room Temperature Actual / Target</span></td><td><span data-lang="de">Keine Raumbedieneinheit (RBE) angeschlossen.</span><span data-lang="en">No RBE room unit connected.</span></td></tr>
           <tr><td class="key"><span data-lang="de">Ansauglufttemperatur</span><span data-lang="en">Suction Air Temperature</span></td><td><span data-lang="de">Keine Luft-Wasser-Wärmepumpe.</span><span data-lang="en">Not an air-source unit.</span></td></tr>
+          <tr><td class="key"><span data-lang="de">Mischkreis MK1 / MK2 / MK3</span><span data-lang="en">Mixing Circuit MK1 / MK2 / MK3</span></td><td><span data-lang="de">Der Mischkreis ist in der Steuerung nicht eingerichtet: Sein Typ (Parameter 42 / 130 / 780) steht auf 0. Die Werte entscheiden das nicht — auch ohne Mischkreis meldet die Steuerung 75 °C am Vorlauf und teils sogar ein Soll.</span><span data-lang="en">The mixing circuit is not set up in the controller: its type (parameter 42 / 130 / 780) is 0. The values do not decide it — without mixing circuits the controller still reports 75 °C flows and sometimes even a target.</span></td></tr>
+          <tr><td class="key"><span data-lang="de">Solarkollektor / Solarspeicher</span><span data-lang="en">Solar Collector / Solar Storage</span></td><td><span data-lang="de">Keine Solaranlage: Der Speicherfühler meldet einen Platzhalter (<strong>150 °C</strong> oder 0 °C) oder genau die Warmwassertemperatur, und die Solaranlage ist nie gelaufen. Der Kollektor erscheint zudem erst mit einer echten Messung; sein Platzhalter ist <strong>5 °C</strong>.</span><span data-lang="en">No solar: the storage sensor reports a placeholder (<strong>150 °C</strong> or 0 °C) or exactly the hot water temperature, and solar has never run. The collector also needs a real reading first; its placeholder is <strong>5 °C</strong>.</span></td></tr>
           <tr><td class="key"><span data-lang="de">Kühl-Kacheln</span><span data-lang="en">Cooling tiles</span></td><td><span data-lang="de">Siehe Kühlungserkennung im Tab <em>Funktionen</em>.</span><span data-lang="en">See cooling detection in the <em>Functions</em> tab.</span></td></tr>
           <tr><td class="key"><span data-lang="de">Warmwassertemperatur <em>(leer statt ausgeblendet)</em></span><span data-lang="en">Hot Water Temperature <em>(empty rather than hidden)</em></span></td><td><span data-lang="de">Die Anlage hat kein Warmwasser. Der Fühlereingang meldet dann einen Platzhalter — <strong>75 °C</strong> bei reinen Heizanlagen, sonst 0 oder 5 °C —, und es sind keine Warmwasserstunden gelaufen. Einmal nachgewiesen, bleibt der Wert, auch bei genau 75 °C.</span><span data-lang="en">The unit has no hot water. Its sensor input then reports a placeholder — <strong>75 °C</strong> on heating-only units, otherwise 0 or 5 °C — and no hot water hours have run. Once hot water has been seen, the value stays, even at exactly 75 °C.</span></td></tr>
           <tr><td class="key"><span data-lang="de">Letzter Fehler <em>(leer statt ausgeblendet)</em></span><span data-lang="en">Last Error <em>(empty rather than hidden)</em></span></td><td><span data-lang="de">Der Regler hat noch nie einen Fehler protokolliert. Sein Fehlerspeicher enthält dann Zufallswerte (Codes in Millionenhöhe, Datum 1935 oder 1970), die ignoriert werden; es zählen nur Codes 700–999 ab dem Jahr 2000.</span><span data-lang="en">The controller has never logged an error. Its error log then holds random values (codes in the millions, dates from 1935 or 1970), which are ignored; only codes 700–999 dated from 2000 on count.</span></td></tr>
@@ -1081,6 +1088,25 @@
     Temp_Lueftung_Zuluft:                   'measure_temp_suction_air',
     temperaturw_RFV:                        'measure_temp_room',
     Temperatur_RFV2:                        'measure_temp_room_target',
+    // Mischkreise und Solar: Die Kacheln lesen die raw_*-Werte, die Bibliothek
+    // zeigt dieselben Register je nach Visibility-Flag als 'no'.
+    temperature_mixer1_flow:                'measure_temp_mixer1_flow',
+    temperature_mixer1_target:              'measure_temp_mixer1_target',
+    temperature_mixer2_flow:                'measure_temp_mixer2_flow',
+    temperature_mixer2_target:              'measure_temp_mixer2_target',
+    temperature_mixer3_flow:                'measure_temp_mixer3_flow',
+    temperature_mixer3_target:              'measure_temp_mixer3_target',
+    temperature_solar_collector:            'measure_temp_solar_collector',
+    temperature_solar_storage:              'measure_temp_solar_storage',
+    raw_mixer1_flow:                        'measure_temp_mixer1_flow',
+    raw_mixer1_target:                      'measure_temp_mixer1_target',
+    raw_mixer2_flow:                        'measure_temp_mixer2_flow',
+    raw_mixer2_target:                      'measure_temp_mixer2_target',
+    raw_mixer3_flow:                        'measure_temp_mixer3_flow',
+    raw_mixer3_target:                      'measure_temp_mixer3_target',
+    raw_solar_collector:                    'measure_temp_solar_collector',
+    raw_solar_storage:                      'measure_temp_solar_storage',
+    raw_hot_water:                          'measure_temp_solar_storage (copy check)',
     Durchfluss_WQ:                          'measure_volume_flow',
     flowRate:                               'measure_volume_flow',
     thermalenergy_heating:                  'meter_energy_heating',
@@ -1124,6 +1150,10 @@
     hotwaterTemperatureForerun2ndCompressor:'temp_2nd_comp_hotwater',
     cooling_release_temperature:            'cooling_release_temp_cap',
     cooling_inlet_temp:                     'cooling_inlet_temp_cap',
+    raw_mixer1_type:                        'measure_temp_mixer1_* (0 = no circuit)',
+    raw_mixer2_type:                        'measure_temp_mixer2_* (0 = no circuit)',
+    raw_mixer3_type:                        'measure_temp_mixer3_* (0 = no circuit)',
+    raw_hours_solar:                        'measure_temp_solar_* (solar evidence)',
   };
 
   function loadDebugData() {

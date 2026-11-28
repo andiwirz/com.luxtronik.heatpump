@@ -232,6 +232,38 @@ test('mixerCanCool erkennt genau die kühlfähigen Mischkreistypen', () => {
   [0, 1, 2, undefined, null].forEach((t) => assert.strictEqual(codes.mixerCanCool(t), false, `Typ ${t}`));
 });
 
+test('mixerPresent: jeder eingestellte Typ ist ein Mischkreis, 0 keiner', () => {
+  // Issue #25: Eine LWD90V mit Zusatzplatine hat MK2, die App zeigte ihn nicht.
+  [1, 2, 3, 4].forEach((t) => assert.strictEqual(codes.mixerPresent(t), true, `Typ ${t}`));
+  assert.strictEqual(codes.mixerPresent(0), false, 'Typ 0: nicht eingerichtet');
+  // Fehlendes Register, etwa P0780 auf älterer Firmware ohne MK3.
+  [undefined, null, 'no'].forEach((t) => assert.strictEqual(codes.mixerPresent(t), false, `Typ ${t}`));
+});
+
+test('solarReading: Platzhalter und Grenzen des Messbereichs sind keine Messung', () => {
+  // Die LWC des Entwicklers hat keine Solaranlage: Kollektor 5,0 °C,
+  // Speicher 150,0 °C. Andere Anlagen melden am Speicher 0,0 °C.
+  for (const placeholder of [5, 150, 0, 75, -50, 151, -51]) {
+    assert.strictEqual(codes.solarReading(placeholder), false, `${placeholder} °C`);
+  }
+  [null, undefined, 'no'].forEach((t) => assert.strictEqual(codes.solarReading(t), false, String(t)));
+  // Werte der LWD90V aus Issue #25, ein Kollektor im Winter und knapp
+  // neben einem Platzhalter.
+  for (const reading of [52.4, 47.2, -12.3, 5.1, 149.9, -49.9]) {
+    assert.strictEqual(codes.solarReading(reading), true, `${reading} °C`);
+  }
+});
+
+test('solarStorageEvidence: eine Kopie des Warmwasserfühlers ist kein Solarspeicher', () => {
+  // Eine LWC407 mit V1.90.0 meldet im Register des Solarspeichers die
+  // Warmwasser-Temperatur (Home-Assistant-Integration, _detect_solar_present).
+  assert.strictEqual(codes.solarStorageEvidence(47.2, 47.2), false, 'Kopie');
+  assert.strictEqual(codes.solarStorageEvidence(47.2, 51.8), true, 'eigener Fühler');
+  assert.strictEqual(codes.solarStorageEvidence(47.2, null), true, 'Warmwasser unbekannt');
+  assert.strictEqual(codes.solarStorageEvidence(150, 48), false, 'Platzhalter bleibt Platzhalter');
+  assert.strictEqual(codes.solarStorageEvidence(0, 48), false);
+});
+
 // Zurücklesen gegen nachgebaute Lesungen: jede Zahl ist der Wert, den der
 // Regler bei dieser Lesung für das Register meldet, ein Error eine gescheiterte
 // Lesung. Gewartet wird nicht, die Wartezeiten werden nur mitgeschrieben.

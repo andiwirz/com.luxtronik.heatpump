@@ -1,0 +1,19 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Solar Storage Temperature",
+    "de": "Solarspeicher-Temperatur",
+    "nl": "Zonnebuffertemperatuur",
+    "fr": "Température ballon solaire"
+  },
+  "units": {
+    "en": "°C",
+    "de": "°C"
+  },
+  "decimals": 1,
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "insights": true,
+  "icon": "/assets/capabilities/solar_storage.svg"
+}

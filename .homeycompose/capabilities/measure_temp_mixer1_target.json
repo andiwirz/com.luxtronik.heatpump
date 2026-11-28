@@ -1,0 +1,19 @@
+{
+  "type": "number",
+  "title": {
+    "en": "MK1 Flow Target Temperature",
+    "de": "MK1 Vorlauf Soll-Temperatur",
+    "nl": "MK1 gewenste aanvoertemperatuur",
+    "fr": "Consigne départ MK1"
+  },
+  "units": {
+    "en": "°C",
+    "de": "°C"
+  },
+  "decimals": 1,
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "insights": true,
+  "icon": "/assets/capabilities/supply_temp.svg"
+}

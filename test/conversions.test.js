@@ -6,7 +6,9 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { extractMethod, extractConst } = require('./helpers');
-const { coolingCounterState, coolingCounterRunning, mixerCanCool } = require('../lib/luxtronik-codes');
+const {
+  coolingCounterState, coolingCounterRunning, mixerCanCool, mixerPresent, solarReading, solarStorageEvidence,
+} = require('../lib/luxtronik-codes');
 
 const dev = {
   ...extractMethod('_n'),
@@ -234,4 +236,88 @@ test('Energie- und Kühl-Kacheln bleiben, wenn ein Nachweis einmal fehlt', async
   assert.strictEqual(await counted._coolingDetected({ FreigabKuehl: 0, raw_hours_cooling: 0 }, mixers), true, 'erkannt bleibt erkannt');
   assert.strictEqual(await unmetered._coolingDetected({ FreigabKuehl: 0, raw_hours_cooling: 0 }, mixers), false);
   assert.strictEqual(await unmetered._coolingDetected({ FreigabKuehl: 0, raw_hours_cooling: 0 }, { ...mixers, raw_mixer2_type: 3 }), true, 'kühlfähiger Mischkreis');
+});
+
+test('Mischkreis- und Solar-Kacheln nur auf Anlagen, die sie haben', async () => {
+  // Issue #25: Eine LWD90V mit Zusatzplatine meldet MK2 und eine Solaranlage,
+  // die App zeigte keins davon. Die LWC des Entwicklers (V1.89.0) hat weder
+  // Mischkreis noch Solaranlage und meldet trotzdem Werte: 75,0 °C an allen
+  // drei Vorläufen, Sollwerte für MK2 und MK3 (42,1 und 20,0 °C), 5,0 °C am
+  // Kollektor und 150,0 °C am Speicher. Das sind die Vorgaben von poll(),
+  // Rohwerte in Zehnteln, wie der Regler sie liefert.
+  const make = () => {
+    const shown = {};
+    const device = {
+      ...dev,
+      ...extractMethod('_updateCircuitTiles', undefined, { mixerPresent, solarReading, solarStorageEvidence }),
+      ...extractMethod('_hardwarePresent'),
+      _hardwareSeen: {},
+      setStoreValue: async () => {},
+      error: () => {},
+      // Angezeigt: der Wert; ausgeblendet: false.
+      _setCapabilityConditional: async (capability, value, condition) => { shown[capability] = condition ? value : false; },
+    };
+    const poll = ({ types = [0, 0, 0], mixers = {}, collector = 50, storage = 1500, hotWater = 477, solarSeconds = 0 } = {}) =>
+      device._updateCircuitTiles(
+        {
+          raw_mixer1_flow: 750, raw_mixer1_target: 0, raw_mixer2_flow: 750, raw_mixer2_target: 421,
+          raw_mixer3_flow: 750, raw_mixer3_target: 200, ...mixers,
+          raw_solar_collector: collector, raw_solar_storage: storage, raw_hot_water: hotWater,
+        },
+        { raw_mixer1_type: types[0], raw_mixer2_type: types[1], raw_mixer3_type: types[2], raw_hours_solar: solarSeconds },
+      );
+    return { shown, poll };
+  };
+  const none = {
+    measure_temp_mixer1_flow: false, measure_temp_mixer1_target: false,
+    measure_temp_mixer2_flow: false, measure_temp_mixer2_target: false,
+    measure_temp_mixer3_flow: false, measure_temp_mixer3_target: false,
+    measure_temp_solar_collector: false, measure_temp_solar_storage: false,
+  };
+
+  const lwc = make();
+  await lwc.poll();
+  assert.deepStrictEqual(lwc.shown, none, 'LWC ohne Mischkreis und Solaranlage');
+
+  // LWD90V aus Issue #25: MK2 51,5/52 °C, Kollektor 52,4 °C, Speicher 47,2 °C.
+  const lwd = make();
+  const issue25 = {
+    types: [0, 1, 0], mixers: { raw_mixer2_flow: 515, raw_mixer2_target: 520 },
+    collector: 524, storage: 472, hotWater: 489,
+  };
+  await lwd.poll(issue25);
+  assert.deepStrictEqual(lwd.shown, {
+    ...none,
+    measure_temp_mixer2_flow: 51.5, measure_temp_mixer2_target: 52,
+    measure_temp_solar_collector: 52.4, measure_temp_solar_storage: 47.2,
+  });
+  // Erkannt bleibt erkannt: ein gestörter Mischkreistyp oder ein Kollektor
+  // auf genau 5,0 °C nimmt keine Kachel samt Insights-Verlauf mit.
+  await lwd.poll({ ...issue25, types: [0, 0, 0], collector: 50 });
+  assert.strictEqual(lwd.shown.measure_temp_mixer2_flow, 51.5);
+  assert.strictEqual(lwd.shown.measure_temp_solar_collector, 5);
+
+  // Eine LWC407 mit V1.90.0 kopiert den Warmwasserfühler in den Solarspeicher.
+  const mirror = make();
+  await mirror.poll({ storage: 477, hotWater: 477 });
+  assert.deepStrictEqual(mirror.shown, none, 'Kopie des Warmwasserfühlers');
+
+  // Die Betriebszeit weist Solar auch dann nach, wenn der Speicherfühler
+  // einen Platzhalter meldet; der Kollektor erscheint mit echter Messung.
+  const ran = make();
+  await ran.poll({ collector: 351, solarSeconds: 3600 * 120 });
+  assert.strictEqual(ran.shown.measure_temp_solar_collector, 35.1);
+  assert.strictEqual(ran.shown.measure_temp_solar_storage, false);
+
+  // Ohne Nachweis für Solar bleibt auch ein plausibler Kollektorwert aus.
+  const lone = make();
+  await lone.poll({ collector: 234 });
+  assert.strictEqual(lone.shown.measure_temp_solar_collector, false);
+
+  // Ein eingerichteter Mischkreis ohne angeschlossenen Vorlauffühler (-50 °C)
+  // zeigt keinen Vorlauf, aber sein Soll.
+  const unwired = make();
+  await unwired.poll({ types: [1, 0, 0], mixers: { raw_mixer1_flow: -500, raw_mixer1_target: 358 } });
+  assert.strictEqual(unwired.shown.measure_temp_mixer1_flow, null);
+  assert.strictEqual(unwired.shown.measure_temp_mixer1_target, 35.8);
 });

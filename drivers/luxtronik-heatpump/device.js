@@ -4,7 +4,7 @@ const { Device } = require('homey');
 const luxtronik = require('../../lib/luxtronik2/luxtronik');
 const {
   switchoffReason, newestEntry, extendedState, defrostVariant, defrostState, mixerCanCool,
-  controllerConfig, parameterChanges, parameterLabel, plausibleLogEntries, hotWaterEvidence,
+  mixerPresent, solarReading, solarStorageEvidence, controllerConfig, parameterChanges, parameterLabel, plausibleLogEntries, hotWaterEvidence,
   coolingCounterState, coolingCounterRunning, readBack, writeLogLine, errorText, errorHint,
   newErrors, faultyReading, hotWaterTargetParameter, hotWaterMaximum, clampHotWaterTarget, hotWaterDialMaximum,
   hotWaterSetpoint, HOTWATER_STATES, droppedBelow, roseAbove, startupSummary,
@@ -309,7 +309,8 @@ class LuxtronikHeatpumpDevice extends Device {
       // cooling_inlet_temp_cap, measure_hours_cooling, measure_temp_room,
       // measure_temp_room_target, measure_temp_suction_air, heating_curve_endpoint,
       // heating_curve_offset, mk1_curve_endpoint, mk1_curve_offset,
-      // measure_power, meter_power
+      // measure_power, meter_power, die Mischkreis- und Solar-Kacheln aus
+      // _updateCircuitTiles()
     ];
     for (const cap of NEW_CAPABILITIES) {
       if (!this.hasCapability(cap)) {
@@ -679,6 +680,20 @@ class LuxtronikHeatpumpDevice extends Device {
           extra.raw_suction_compressor = rawAt(CALCULATIONS.C0176_SUCTION_COMPRESSOR_TEMPERATURE);
           extra.raw_heat_output       = rawAt(CALCULATIONS.C0257_CURRENT_HEAT_OUTPUT);
           extra.raw_flow_heat_source  = rawAt(CALCULATIONS.C0173_HEAT_SOURCE_FLOW_RATE);
+          // Mischkreise 1–3 und Solaranlage, siehe _updateCircuitTiles(). Die
+          // Bibliothek blendet sie hinter Visibility-Flags aus, die nicht
+          // zuverlässig sagen, was eine Anlage hat.
+          extra.raw_mixer1_flow     = rawAt(CALCULATIONS.C0021_FLOW_IN_CIRCUIT1_TEMPERATURE);
+          extra.raw_mixer1_target   = rawAt(CALCULATIONS.C0022_FLOW_IN_CIRCUIT1_TARGET_TEMPERATURE);
+          extra.raw_mixer2_flow     = rawAt(CALCULATIONS.C0024_FLOW_IN_CIRCUIT2_TEMPERATURE);
+          extra.raw_mixer2_target   = rawAt(CALCULATIONS.C0025_FLOW_IN_CIRCUIT2_TARGET_TEMPERATURE);
+          extra.raw_mixer3_flow     = rawAt(CALCULATIONS.C0137_FLOW_IN_CIRCUIT3_TEMPERATURE);
+          extra.raw_mixer3_target   = rawAt(CALCULATIONS.C0136_FLOW_IN_CIRCUIT3_TARGET_TEMPERATURE);
+          extra.raw_solar_collector = rawAt(CALCULATIONS.C0026_SOLAR_COLLECTOR_TEMPERATURE);
+          extra.raw_solar_storage   = rawAt(CALCULATIONS.C0027_SOLAR_BUFFER_TEMPERATURE);
+          // Warmwasserfühler roh, nur zum Vergleich mit dem Solarspeicher, siehe
+          // solarStorageEvidence(). Angezeigt wird er über _hotWaterTemp().
+          extra.raw_hot_water       = rawAt(CALCULATIONS.C0017_DHW_TEMPERATURE);
           // Firmware der RBE, nur für _logControllerConfig().
           extra.raw_rbe_version       = rawAt(CALCULATIONS.C0258_RBE_VERSION);
           return extra;
@@ -694,6 +709,9 @@ class LuxtronikHeatpumpDevice extends Device {
             raw_mixer1_type: rawAt(PARAMETERS.P0042_MIXING_CIRCUIT1_TYPE),
             raw_mixer2_type: rawAt(PARAMETERS.P0130_MIXING_CIRCUIT2_TYPE),
             raw_mixer3_type: rawAt(PARAMETERS.P0780_MIXING_CIRCUIT3_TYPE),
+            // Betriebszeit der Solaranlage in Sekunden: Nachweis für Solar,
+            // siehe _updateCircuitTiles().
+            raw_hours_solar: rawAt(PARAMETERS.P0882_SOLAR_OPERATION_HOURS),
             // Raumeinheit und Regelungsart, nur für _logControllerConfig().
             raw_room_unit_type:       rawAt(PARAMETERS.P0033_ROOM_THERMOSTAT_TYPE),
             raw_heating_control_mode: rawAt(PARAMETERS.P0103_HEATING_CONTROL_CIRCUIT_MODE),
@@ -1054,6 +1072,9 @@ class LuxtronikHeatpumpDevice extends Device {
     for (const [capability, value] of optional) {
       await this._setCapabilityConditional(capability, value, await this._hardwarePresent(capability, value));
     }
+
+    // Mischkreise und Solaranlage: nur, was die Anlage hat.
+    await this._updateCircuitTiles(v, p);
 
     // ── Betriebsstunden ──────────────────────────────────────────────────────
     // luxtronik2 liefert Stunden direkt als Zahl
@@ -2278,6 +2299,44 @@ class LuxtronikHeatpumpDevice extends Device {
     const everRan = (this._n(v.raw_hours_cooling) ?? 0) > 0;
     const circuit = [p.raw_mixer1_type, p.raw_mixer2_type, p.raw_mixer3_type].some(mixerCanCool);
     return this._hardwarePresent('cooling', v.FreigabKuehl === 1 || everRan || circuit ? 1 : 0);
+  }
+
+  // Kacheln der Mischkreise 1–3 und der Solaranlage, nur auf Anlagen, die sie
+  // haben (Issue #25). Weder die Werte noch die Visibility-Flags, hinter
+  // denen die Bibliothek sie ausblendet, taugen dafür: Eine LWC (V1.89.0)
+  // ohne Mischkreis und ohne Solaranlage meldet 75,0 °C an allen drei
+  // Vorläufen, rechnet Sollwerte für MK2 und MK3 aus und hat die
+  // Solar-Flags auf 1.
+  //
+  // Ein Mischkreis ist da, wenn sein Typ eingestellt ist, siehe
+  // mixerPresent(). Solar weisen der Speicherfühler oder die Betriebszeit
+  // nach, siehe solarStorageEvidence(). Die Kollektor-Kachel braucht
+  // zusätzlich eine echte Messung an ihrem eigenen Fühler: Eine Anlage mit
+  // Solar meldete dort laut Home-Assistant-Integration nur den Platzhalter
+  // 5,0 °C. Alles einmal Erkannte bleibt, wie bei der übrigen optionalen
+  // Hardware.
+  async _updateCircuitTiles(v, p) {
+    const mixers = [
+      ['mixer1', p.raw_mixer1_type, 'measure_temp_mixer1_flow', v.raw_mixer1_flow, 'measure_temp_mixer1_target', v.raw_mixer1_target],
+      ['mixer2', p.raw_mixer2_type, 'measure_temp_mixer2_flow', v.raw_mixer2_flow, 'measure_temp_mixer2_target', v.raw_mixer2_target],
+      ['mixer3', p.raw_mixer3_type, 'measure_temp_mixer3_flow', v.raw_mixer3_flow, 'measure_temp_mixer3_target', v.raw_mixer3_target],
+    ];
+    for (const [circuit, type, flowCapability, flow, targetCapability, target] of mixers) {
+      const present = await this._hardwarePresent(circuit, mixerPresent(type) ? 1 : 0);
+      await this._setCapabilityConditional(flowCapability,   this._temp(this._scaled(flow, 10)), present);
+      await this._setCapabilityConditional(targetCapability, this._scaled(target, 10),           present);
+    }
+
+    const collector = this._temp(this._scaled(v.raw_solar_collector, 10));
+    const storage   = this._temp(this._scaled(v.raw_solar_storage, 10));
+    const storageMeasured = await this._hardwarePresent('measure_temp_solar_storage',
+      solarStorageEvidence(storage, this._scaled(v.raw_hot_water, 10)) ? 1 : 0);
+    const solarRan = (this._n(p.raw_hours_solar) ?? 0) > 0;
+    const solar = await this._hardwarePresent('solar', storageMeasured || solarRan ? 1 : 0);
+    const collectorMeasured = solar
+      && await this._hardwarePresent('measure_temp_solar_collector', solarReading(collector) ? 1 : 0);
+    await this._setCapabilityConditional('measure_temp_solar_collector', collector, collectorMeasured);
+    await this._setCapabilityConditional('measure_temp_solar_storage',   storage,   storageMeasured);
   }
 
   // Temperatur wie _n(), liefert aber null für den Wert eines nicht

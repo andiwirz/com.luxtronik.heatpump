@@ -1,0 +1,19 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Solar Collector Temperature",
+    "de": "Solarkollektor-Temperatur",
+    "nl": "Zonnecollectortemperatuur",
+    "fr": "Température capteur solaire"
+  },
+  "units": {
+    "en": "°C",
+    "de": "°C"
+  },
+  "decimals": 1,
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "insights": true,
+  "icon": "/assets/capabilities/solar_collector.svg"
+}

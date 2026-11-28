@@ -1,0 +1,19 @@
+{
+  "type": "number",
+  "title": {
+    "en": "MK3 Flow Temperature",
+    "de": "MK3 Vorlauftemperatur",
+    "nl": "MK3 aanvoertemperatuur",
+    "fr": "Température départ MK3"
+  },
+  "units": {
+    "en": "°C",
+    "de": "°C"
+  },
+  "decimals": 1,
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "insights": true,
+  "icon": "/assets/capabilities/supply_temp.svg"
+}
