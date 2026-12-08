@@ -1,7 +1,7 @@
 {
   "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
   "id": "com.luxtronik.heatpump",
-  "version": "2.1.23",
+  "version": "2.1.25",
   "compatibility": ">=5.0.0",
   "sdk": 3,
   "name": {
@@ -2163,6 +2163,8 @@
         "meter_energy_heating",
         "meter_energy_hotwater",
         "meter_energy_total",
+        "meter_electricity_heating",
+        "meter_electricity_hotwater",
         "measure_hours_compressor",
         "measure_hours_heating",
         "measure_hours_hotwater",
@@ -2295,30 +2297,27 @@
         },
         "meter_energy_heating": {
           "title": {
-            "en": "Energy Heating",
-            "de": "Energie Heizung",
-            "nl": "Energie verwarming",
-            "fr": "Énergie chauffage"
-          },
-          "preventTag": true
+            "en": "Heat Energy Heating",
+            "de": "Wärmemenge Heizung",
+            "nl": "Warmtehoeveelheid verwarming",
+            "fr": "Quantité de chaleur chauffage"
+          }
         },
         "meter_energy_hotwater": {
           "title": {
-            "en": "Energy Hot Water",
-            "de": "Energie Brauchwasser",
-            "nl": "Energie warmwater",
-            "fr": "Énergie eau chaude"
-          },
-          "preventTag": true
+            "en": "Heat Energy Hot Water",
+            "de": "Wärmemenge Warmwasser",
+            "nl": "Warmtehoeveelheid warmwater",
+            "fr": "Quantité de chaleur eau chaude"
+          }
         },
         "meter_energy_total": {
           "title": {
-            "en": "Energy Total",
-            "de": "Energie Gesamt",
-            "nl": "Energie totaal",
-            "fr": "Énergie totale"
-          },
-          "preventTag": true
+            "en": "Heat Energy Total",
+            "de": "Wärmemenge Gesamt",
+            "nl": "Warmtehoeveelheid totaal",
+            "fr": "Quantité de chaleur totale"
+          }
         },
         "measure_hours_compressor": {
           "title": {
@@ -4587,13 +4586,51 @@
       "insights": true,
       "icon": "/assets/capabilities/measure_water.svg"
     },
+    "meter_electricity_heating": {
+      "type": "number",
+      "title": {
+        "en": "Electrical Energy Heating",
+        "de": "Stromverbrauch Heizung",
+        "nl": "Stroomverbruik verwarming",
+        "fr": "Consommation électrique chauffage"
+      },
+      "units": {
+        "en": "kWh",
+        "de": "kWh"
+      },
+      "decimals": 2,
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "insights": true,
+      "icon": "/assets/capabilities/energy.svg"
+    },
+    "meter_electricity_hotwater": {
+      "type": "number",
+      "title": {
+        "en": "Electrical Energy Hot Water",
+        "de": "Stromverbrauch Warmwasser",
+        "nl": "Stroomverbruik warmwater",
+        "fr": "Consommation électrique eau chaude"
+      },
+      "units": {
+        "en": "kWh",
+        "de": "kWh"
+      },
+      "decimals": 2,
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "insights": true,
+      "icon": "/assets/capabilities/energy.svg"
+    },
     "meter_energy_heating": {
       "type": "number",
       "title": {
-        "en": "Energy Heating",
-        "de": "Energie Heizung",
-        "nl": "Energie verwarming",
-        "fr": "Énergie chauffage"
+        "en": "Heat Energy Heating",
+        "de": "Wärmemenge Heizung",
+        "nl": "Warmtehoeveelheid verwarming",
+        "fr": "Quantité de chaleur chauffage"
       },
       "units": {
         "en": "kWh",
@@ -4609,10 +4646,10 @@
     "meter_energy_hotwater": {
       "type": "number",
       "title": {
-        "en": "Energy Hot Water",
-        "de": "Energie Brauchwasser",
-        "nl": "Energie warmwater",
-        "fr": "Énergie eau chaude"
+        "en": "Heat Energy Hot Water",
+        "de": "Wärmemenge Warmwasser",
+        "nl": "Warmtehoeveelheid warmwater",
+        "fr": "Quantité de chaleur eau chaude"
       },
       "units": {
         "en": "kWh",
@@ -4628,10 +4665,10 @@
     "meter_energy_total": {
       "type": "number",
       "title": {
-        "en": "Energy Total",
-        "de": "Energie Gesamt",
-        "nl": "Energie totaal",
-        "fr": "Énergie totale"
+        "en": "Heat Energy Total",
+        "de": "Wärmemenge Gesamt",
+        "nl": "Warmtehoeveelheid totaal",
+        "fr": "Quantité de chaleur totale"
       },
       "units": {
         "en": "kWh",

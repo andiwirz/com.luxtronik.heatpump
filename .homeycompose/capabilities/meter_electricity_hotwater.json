@@ -1,0 +1,19 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Electrical Energy Hot Water",
+    "de": "Stromverbrauch Warmwasser",
+    "nl": "Stroomverbruik warmwater",
+    "fr": "Consommation électrique eau chaude"
+  },
+  "units": {
+    "en": "kWh",
+    "de": "kWh"
+  },
+  "decimals": 2,
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "insights": true,
+  "icon": "/assets/capabilities/energy.svg"
+}

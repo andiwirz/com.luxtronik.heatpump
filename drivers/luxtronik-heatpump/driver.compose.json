@@ -45,6 +45,8 @@
     "meter_energy_heating",
     "meter_energy_hotwater",
     "meter_energy_total",
+    "meter_electricity_heating",
+    "meter_electricity_hotwater",
     "measure_hours_compressor",
     "measure_hours_heating",
     "measure_hours_hotwater",
@@ -177,30 +179,27 @@
     },
     "meter_energy_heating": {
       "title": {
-        "en": "Energy Heating",
-        "de": "Energie Heizung",
-        "nl": "Energie verwarming",
-        "fr": "Énergie chauffage"
-      },
-      "preventTag": true
+        "en": "Heat Energy Heating",
+        "de": "Wärmemenge Heizung",
+        "nl": "Warmtehoeveelheid verwarming",
+        "fr": "Quantité de chaleur chauffage"
+      }
     },
     "meter_energy_hotwater": {
       "title": {
-        "en": "Energy Hot Water",
-        "de": "Energie Brauchwasser",
-        "nl": "Energie warmwater",
-        "fr": "Énergie eau chaude"
-      },
-      "preventTag": true
+        "en": "Heat Energy Hot Water",
+        "de": "Wärmemenge Warmwasser",
+        "nl": "Warmtehoeveelheid warmwater",
+        "fr": "Quantité de chaleur eau chaude"
+      }
     },
     "meter_energy_total": {
       "title": {
-        "en": "Energy Total",
-        "de": "Energie Gesamt",
-        "nl": "Energie totaal",
-        "fr": "Énergie totale"
-      },
-      "preventTag": true
+        "en": "Heat Energy Total",
+        "de": "Wärmemenge Gesamt",
+        "nl": "Warmtehoeveelheid totaal",
+        "fr": "Quantité de chaleur totale"
+      }
     },
     "measure_hours_compressor": {
       "title": {

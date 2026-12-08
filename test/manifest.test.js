@@ -75,6 +75,27 @@ test('der Titelabgleich erreicht auch Kacheln ohne eigene Definition', () => {
   assert.match(src.slice(start, src.indexOf('\n  }\n', start)), /driverOptions\[cap\] && driverOptions\[cap\]\.title/);
 });
 
+test('Wärme- und Stromzähler stehen als Flow-Tag und in Insights zur Verfügung', () => {
+  // Hans im Forum wollte die Arbeitszahl in einem Flow berechnen und fand die
+  // Wärmemengen nicht: preventTag seit März 2026, ohne dass es jemand begründet hätte.
+  const meters = ['meter_energy_heating', 'meter_energy_hotwater', 'meter_energy_total', 'meter_electricity_heating', 'meter_electricity_hotwater'];
+  const hidden = [];
+  for (const id of meters) {
+    assert.ok(drv.capabilities.includes(id), `${id} fehlt im Treiber`);
+    for (const options of [app.capabilities[id], (drv.capabilitiesOptions || {})[id] || {}]) {
+      if (options.preventTag) hidden.push(`${id}: preventTag`);
+      if (options.preventInsights || options.insights === false) hidden.push(`${id}: keine Insights`);
+    }
+  }
+  assert.deepStrictEqual(hidden, []);
+  // Die Stromkacheln lesen P1136 (Heizung) und P1137 (Warmwasser), und die
+  // Parameter erreichen _updateEnergyTiles() überhaupt.
+  const src = device.replace(/\r\n/g, '\n');
+  assert.match(src, /raw_electricity_heating:\s+rawAt\(PARAMETERS\.P1136_HEAT_ENERGY_INPUT\)/);
+  assert.match(src, /raw_electricity_hotwater:\s+rawAt\(PARAMETERS\.P1137_DHW_ENERGY_INPUT\)/);
+  assert.match(src, /await this\._updateEnergyTiles\(v, p\);/);
+});
+
 test('jede Flow-Karte im Manifest ist im Code registriert', () => {
   // Trigger löst jedes Gerät selbst aus; Bedingungen und Aktionen hängt der
   // Treiber einmal für alle Geräte ein.
@@ -185,9 +206,15 @@ test('jedes Capability-Icon folgt dem Farbschema und skaliert', () => {
     if (/(?:fill|stroke)\s*[:=]\s*["']?(?:#[0-9a-fA-F]{3,8}|rgba?\(|black|white)/i.test(svg)) problems.push(`${file}: harte Farbe`);
     if (/\swidth\s*=/.test(root) || /\sheight\s*=/.test(root)) problems.push(`${file}: width/height am <svg>`);
     if (!/viewBox/.test(root)) problems.push(`${file}: kein viewBox`);
-    // Ein Outline-Icon ohne fill="none" wird flächig gefüllt.
-    if (/stroke\s*[:=]\s*["']?currentColor/.test(svg) && !/fill\s*[:=]\s*["']?none/.test(svg)) {
-      problems.push(`${file}: stroke ohne fill="none"`);
+    // Die Homey-App zeichnet nur Flächen: Linien fallen weg, jede Form wird
+    // gefüllt, auch mit fill="none". Aus der Sonne des Solarkollektors wurde
+    // so eine Scheibe ohne Strahlen, aus der Uhr von "Letzte Abfrage" ein
+    // voller Kreis. Umrisse müssen deshalb selbst Flächen sein.
+    if (/stroke\s*[:=]\s*["']?currentColor/.test(svg)) problems.push(`${file}: zeichnet mit stroke`);
+    for (const shape of svg.match(/<(?:path|circle|ellipse|rect|line|polyline|polygon)\b[^>]*>/g) || []) {
+      if (/fill\s*[:=]\s*["']?none/.test(shape) || /^<(?:line|polyline)\b/.test(shape)) {
+        problems.push(`${file}: Form ohne Fläche: ${shape.slice(0, 40)}`);
+      }
     }
   }
   assert.deepStrictEqual(problems, []);

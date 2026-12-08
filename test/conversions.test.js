@@ -258,6 +258,82 @@ test('Energie- und Kühl-Kacheln bleiben, wenn ein Nachweis einmal fehlt', async
   assert.strictEqual(await unmetered._coolingDetected({ FreigabKuehl: 0, raw_hours_cooling: 0 }, { ...mixers, raw_mixer2_type: 3 }), true, 'kühlfähiger Mischkreis');
 });
 
+test('Stromkacheln nur, wenn der Regler den Strom zählt', async () => {
+  // Hans im Forum: P1136 = 1213095 (Hundertstel-kWh), P1137 = 0. Die LWC des
+  // Entwicklers (V1.89.0) führt beide Register, lässt sie aber auf 0; die
+  // LWD90V aus Issue #25 sendet nur 1126 Parameter, also gar keine.
+  const make = () => {
+    const shown = {};
+    const device = {
+      ...dev,
+      ...extractMethod('_updateEnergyTiles'),
+      ...extractMethod('_hardwarePresent'),
+      _hardwareSeen: {},
+      setStoreValue: async () => {},
+      error: () => {},
+      _setCapabilityConditional: async (capability, value, condition) => { shown[capability] = condition ? value : false; },
+    };
+    const poll = (heating, hotWater) => device._updateEnergyTiles({}, { raw_electricity_heating: heating, raw_electricity_hotwater: hotWater });
+    return { shown, poll };
+  };
+
+  const hans = make();
+  await hans.poll(1213095, 0);
+  assert.strictEqual(hans.shown.meter_electricity_heating, 12130.95);
+  assert.strictEqual(hans.shown.meter_electricity_hotwater, false, '0 heisst hier: nicht gezählt');
+  // Ein späteres 0 – zurückgesetzt oder eine gestörte Lesung – nimmt die Kachel nicht weg.
+  await hans.poll(0, 0);
+  assert.strictEqual(hans.shown.meter_electricity_heating, 0);
+
+  const lwc = make();
+  await lwc.poll(0, 0);
+  assert.deepStrictEqual(lwc.shown, { meter_energy_heating: false, meter_energy_hotwater: false, meter_energy_total: false, meter_electricity_heating: false, meter_electricity_hotwater: false });
+  const lwd = make();
+  await lwd.poll(undefined, undefined);
+  assert.strictEqual(lwd.shown.meter_electricity_heating, false);
+  assert.strictEqual(lwd.shown.meter_electricity_hotwater, false);
+});
+
+test('der Titelabgleich hebt ein preventTag auf, das der Treiber nicht mehr setzt', async () => {
+  // Die Wärmemengenzähler hatten bis 2.1.23 preventTag und waren deshalb kein
+  // Flow-Tag. Die gespeicherten Optionen gewinnen beim Abgleich, ohne diesen
+  // Schritt bliebe es auf bestehenden Geräten für immer.
+  const title = { en: 'Heat Energy Heating', de: 'Wärmemenge Heizung' };
+  const make = (options) => {
+    const device = {
+      ...extractMethod('_syncCapabilityOptions'),
+      options,
+      calls: [],
+      error: () => {},
+      getCapabilityOptions: () => device.options,
+      setCapabilityOptions: async (id, opts) => { device.calls.push([id, opts]); device.options = opts; },
+    };
+    return device;
+  };
+
+  const old = make({ title: { en: 'Energy Heating', de: 'Energie Heizung' }, preventTag: true });
+  await old._syncCapabilityOptions('meter_energy_heating', title, { title });
+  assert.deepStrictEqual(old.calls, [['meter_energy_heating', { title, preventTag: false }]], 'ein Aufruf für Titel und Tag');
+  // Beim nächsten App-Update ist nichts mehr zu tun.
+  await old._syncCapabilityOptions('meter_energy_heating', title, { title });
+  assert.strictEqual(old.calls.length, 1);
+
+  // Titel schon aktuell, nur das Tag veraltet.
+  const tagOnly = make({ title, preventTag: true });
+  await tagOnly._syncCapabilityOptions('meter_energy_heating', title, { title });
+  assert.deepStrictEqual(tagOnly.calls, [['meter_energy_heating', { title, preventTag: false }]]);
+
+  // Setzt der Treiber preventTag weiterhin (Thermostat-Spiegel), bleibt es.
+  const mirror = make({ title: { en: 'Old' }, preventTag: true, preventInsights: true });
+  await mirror._syncCapabilityOptions('target_temperature', title, { title, preventTag: true, preventInsights: true });
+  assert.deepStrictEqual(mirror.calls, [['target_temperature', { title, preventTag: true, preventInsights: true }]]);
+
+  // Bereich und Schrittweite aus dem Treiber, wenn das Gerät sie nicht mitliefert.
+  const bare = make(null);
+  await bare._syncCapabilityOptions('heating_curve_offset', title, { title: { en: 'x' }, min: -5, max: 5, step: 0.5 });
+  assert.deepStrictEqual(bare.calls, [['heating_curve_offset', { title, min: -5, max: 5, step: 0.5 }]]);
+});
+
 // _updateCircuitTiles() mit allem, was es braucht. poll() nimmt Rohwerte in
 // Zehnteln, wie der Regler sie liefert. Die Vorgaben stammen von der LWC des
 // Entwicklers (V1.89.0), die weder Mischkreis noch Solaranlage hat und

@@ -277,7 +277,7 @@
 
     <div class="card">
       <div class="card-header"><span class="tag tag-read">Read</span><span class="card-name"><span data-lang="de">Energie &amp; Betriebsstunden</span><span data-lang="en">Energy &amp; Operating Hours</span></span></div>
-      <div class="card-desc"><span data-lang="de">Wärmeenergie Heizung / Warmwasser / Gesamt (kWh) · Betriebsstunden Verdichter / Heizung / Warmwasser · Betriebsstunden Kühlung (nur wenn freigegeben)</span><span data-lang="en">Thermal energy Heating / Hot Water / Total (kWh) · Operating hours Compressor / Heating / Hot Water · Cooling hours (only if enabled)</span></div>
+      <div class="card-desc"><span data-lang="de">Wärmemenge Heizung / Warmwasser / Gesamt (kWh) · Stromverbrauch Heizung / Warmwasser (kWh, nur wenn der Regler ihn zählt) · Alle Zähler auch als Flow-Tags, etwa für eine Arbeitszahl · Betriebsstunden Verdichter / Heizung / Warmwasser · Betriebsstunden Kühlung (nur wenn freigegeben)</span><span data-lang="en">Heat energy Heating / Hot Water / Total (kWh) · Electrical energy Heating / Hot Water (kWh, only if the controller counts it) · All counters also as flow tags, e.g. for a coefficient of performance · Operating hours Compressor / Heating / Hot Water · Cooling hours (only if enabled)</span></div>
     </div>
 
     <div class="card">
@@ -322,7 +322,8 @@
         <thead><tr><th><span data-lang="de">Kachel</span><span data-lang="en">Tile</span></th><th><span data-lang="de">Ausgeblendet wenn</span><span data-lang="en">Hidden when</span></th></tr></thead>
         <tbody>
           <tr><td class="key"><span data-lang="de">Wärmequelle Ein / Aus</span><span data-lang="en">Heat Source Inlet / Outlet</span></td><td><span data-lang="de">Die Steuerung meldet <strong>−50 °C</strong> — ihr Wert für einen nicht angeschlossenen Fühler. Luft-Wasser-Geräte haben diese Fühler gar nicht.</span><span data-lang="en">The controller reports <strong>−50 °C</strong>, its value for an unconnected sensor. Air-source units have no such sensors at all.</span></td></tr>
-          <tr><td class="key"><span data-lang="de">Wärmeenergie Heizung / Warmwasser / Gesamt</span><span data-lang="en">Energy Heating / Hot Water / Total</span></td><td><span data-lang="de">Der Zähler steht auf 0 kWh, obwohl der Kreis über einen Tag gelaufen ist — dann hat die Anlage keinen Wärmemengenzähler. Unter einem Tag Laufzeit bleibt die Kachel, denn 0 kann auch „frisch in Betrieb" heissen.</span><span data-lang="en">The counter reads 0 kWh although the circuit has run for more than a day — that unit has no heat meter. Below a day of runtime the tile stays, since 0 may simply mean "newly commissioned".</span></td></tr>
+          <tr><td class="key"><span data-lang="de">Stromverbrauch Heizung / Warmwasser</span><span data-lang="en">Electrical Energy Heating / Hot Water</span></td><td><span data-lang="de">Der Regler hat nie mehr als 0 kWh gemeldet. Nicht jeder Regler zählt den Strom: Eine LWC mit Firmware V1.89.0 lässt die Register auf 0, ältere Regler senden sie gar nicht. Einmal gezählt, bleibt die Kachel.</span><span data-lang="en">The controller has never reported more than 0 kWh. Not every controller counts electricity: an LWC with firmware V1.89.0 keeps the registers at 0, older controllers do not send them at all. Once counted, the tile stays.</span></td></tr>
+          <tr><td class="key"><span data-lang="de">Wärmemenge Heizung / Warmwasser / Gesamt</span><span data-lang="en">Heat Energy Heating / Hot Water / Total</span></td><td><span data-lang="de">Der Zähler steht auf 0 kWh, obwohl der Kreis über einen Tag gelaufen ist — dann hat die Anlage keinen Wärmemengenzähler. Unter einem Tag Laufzeit bleibt die Kachel, denn 0 kann auch „frisch in Betrieb" heissen.</span><span data-lang="en">The counter reads 0 kWh although the circuit has run for more than a day — that unit has no heat meter. Below a day of runtime the tile stays, since 0 may simply mean "newly commissioned".</span></td></tr>
           <tr><td class="key"><span data-lang="de">Kältekreis-Werte, Verdichter 2</span><span data-lang="en">Refrigerant circuit values, Compressor 2</span></td><td><span data-lang="de">Die Steuerung hat noch nie etwas anderes als null gemeldet.</span><span data-lang="en">The controller has never reported anything but zero.</span></td></tr>
           <tr><td class="key"><span data-lang="de">Raumtemperatur Ist / Soll</span><span data-lang="en">Room Temperature Actual / Target</span></td><td><span data-lang="de">Keine Raumbedieneinheit (RBE) angeschlossen.</span><span data-lang="en">No RBE room unit connected.</span></td></tr>
           <tr><td class="key"><span data-lang="de">Ansauglufttemperatur</span><span data-lang="en">Suction Air Temperature</span></td><td><span data-lang="de">Keine Luft-Wasser-Wärmepumpe.</span><span data-lang="en">Not an air-source unit.</span></td></tr>
@@ -1155,6 +1156,8 @@
     raw_mixer2_type:                        'measure_temp_mixer2_* (0 = no circuit)',
     raw_mixer3_type:                        'measure_temp_mixer3_* (0 = no circuit)',
     raw_hours_solar:                        'measure_temp_solar_* (solar evidence)',
+    raw_electricity_heating:                'meter_electricity_heating (0.01 kWh)',
+    raw_electricity_hotwater:               'meter_electricity_hotwater (0.01 kWh)',
   };
 
   function loadDebugData() {

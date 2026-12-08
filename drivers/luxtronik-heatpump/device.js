@@ -317,7 +317,8 @@ class LuxtronikHeatpumpDevice extends Device {
       // Wert vorliegt — die Migration ist hier also nicht nur schädlich, sondern
       // auch überflüssig.
       // Bedingt verwaltet: meter_energy_heating, meter_energy_hotwater,
-      // meter_energy_total, cooling_operation_mode, cooling_release_temp_cap,
+      // meter_energy_total, meter_electricity_heating, meter_electricity_hotwater,
+      // cooling_operation_mode, cooling_release_temp_cap,
       // cooling_inlet_temp_cap, measure_hours_cooling, measure_temp_room,
       // measure_temp_room_target, measure_temp_suction_air, heating_curve_endpoint,
       // heating_curve_offset, mk1_curve_endpoint, mk1_curve_offset,
@@ -378,16 +379,7 @@ class LuxtronikHeatpumpDevice extends Device {
       for (const cap of this.getCapabilities()) {
         const title = (manifestCaps[cap] && manifestCaps[cap].title) || (driverOptions[cap] && driverOptions[cap].title);
         if (!title) continue;
-        let current = null;
-        try { current = this.getCapabilityOptions(cap); } catch (e) { current = null; }
-        const curTitle = current && current.title ? JSON.stringify(current.title) : null;
-        if (curTitle !== JSON.stringify(title)) {
-          // Die Treiberoptionen zuerst: Bereich und Schrittweite (−5…+5 K bei der
-          // Heizungskorrektur) dürfen nicht verloren gehen, falls getCapabilityOptions()
-          // sie nicht mitliefert.
-          try { await this.setCapabilityOptions(cap, { ...(driverOptions[cap] || {}), ...(current || {}), title }); }
-          catch (e) { this.error(`Titel-Sync ${cap} fehlgeschlagen:`, e.message); }
-        }
+        await this._syncCapabilityOptions(cap, title, driverOptions[cap]);
       }
 
       try { await this.setSettings({ _cap_titles_synced_version: currentVersion }); }
@@ -724,6 +716,10 @@ class LuxtronikHeatpumpDevice extends Device {
             // Betriebszeit der Solaranlage in Sekunden: Nachweis für Solar,
             // siehe _updateCircuitTiles().
             raw_hours_solar: rawAt(PARAMETERS.P0882_SOLAR_OPERATION_HOURS),
+            // Strom, den der Regler selbst zählt (Hundertstel-kWh), siehe
+            // _updateEnergyTiles().
+            raw_electricity_heating:  rawAt(PARAMETERS.P1136_HEAT_ENERGY_INPUT),
+            raw_electricity_hotwater: rawAt(PARAMETERS.P1137_DHW_ENERGY_INPUT),
             // Raumeinheit und Regelungsart, nur für _logControllerConfig().
             raw_room_unit_type:       rawAt(PARAMETERS.P0033_ROOM_THERMOSTAT_TYPE),
             raw_heating_control_mode: rawAt(PARAMETERS.P0103_HEATING_CONTROL_CIRCUIT_MODE),
@@ -1063,7 +1059,7 @@ class LuxtronikHeatpumpDevice extends Device {
     // Steuerung dauerhaft 0 kWh, während die Betriebsstunden längst hochlaufen -
     // auf dem Gerät, an dem das geprüft wurde, 0 kWh gegen 26827 Stunden
     // Heizbetrieb. Als "0 kWh" angezeigt sieht das aus wie eine Messung.
-    await this._updateEnergyTiles(v);
+    await this._updateEnergyTiles(v, p);
 
     // ── Zusätzliche Zähler und Fühler ────────────────────────────────────────
     // Zähler, die jede Steuerung führt: immer anzeigen.
@@ -2290,11 +2286,30 @@ class LuxtronikHeatpumpDevice extends Device {
     return runtime <= ENERGY_METER_MIN_HOURS;
   }
 
+  // Titel einer Capability an das Manifest angleichen, einmal pro App-Version
+  // aus onInit(). Die Treiberoptionen zuerst: Bereich und Schrittweite (−5…+5 K
+  // bei der Heizungskorrektur) dürfen nicht verloren gehen, falls
+  // getCapabilityOptions() sie nicht mitliefert. Die gespeicherten Optionen
+  // gewinnen aber – ein preventTag, das der Treiber nicht mehr setzt, bliebe so
+  // für immer. Die Wärmemengenzähler hatten es bis 2.1.23 und waren deshalb
+  // nicht als Flow-Tag verfügbar; darum wird es hier mit aufgehoben.
+  async _syncCapabilityOptions(cap, title, driverOption = {}) {
+    let current = null;
+    try { current = this.getCapabilityOptions(cap); } catch (e) { current = null; }
+    const titleStale = !(current && current.title) || JSON.stringify(current.title) !== JSON.stringify(title);
+    const tagStale = !!current && current.preventTag === true && !(driverOption && driverOption.preventTag === true);
+    if (!titleStale && !tagStale) return;
+    const options = { ...(driverOption || {}), ...(current || {}), title };
+    if (tagStale) options.preventTag = false;
+    try { await this.setCapabilityOptions(cap, options); }
+    catch (e) { this.error(`Titel-Sync ${cap} fehlgeschlagen:`, e.message); }
+  }
+
   // Kacheln der Wärmemengenzähler, siehe _energyMetered(). Ein Zähler, der
   // schon einmal gezählt hat, bleibt aber, gemerkt wie optionale Hardware: Ein
   // späteres 0 – zurückgesetzt oder eine einzelne gestörte Lesung – entfernte
   // sonst die Kachel und mit ihr den Insights-Verlauf.
-  async _updateEnergyTiles(v) {
+  async _updateEnergyTiles(v, p = {}) {
     const energy = [
       ['meter_energy_heating',  this._n(v.thermalenergy_heating),   v.hours_heating],
       ['meter_energy_hotwater', this._n(v.thermalenergy_warmwater), v.hours_warmwater],
@@ -2303,6 +2318,19 @@ class LuxtronikHeatpumpDevice extends Device {
     for (const [capability, value, hours] of energy) {
       const counted = await this._hardwarePresent(capability, value !== null && value > 0 ? value : 0);
       await this._setCapabilityConditional(capability, value, counted || this._energyMetered(value, hours));
+    }
+
+    // Strom, den der Regler selbst zählt (P1136/P1137, Hundertstel-kWh).
+    // Regler der ersten Serie führen die Register, lassen sie aber auf 0 (LWC
+    // V1.89.0); ältere senden so viele Parameter gar nicht (LWD90V: 1126).
+    // Erst ein Wert über 0 zeigt die Kachel, danach bleibt sie.
+    const electricity = [
+      ['meter_electricity_heating',  this._scaled(p.raw_electricity_heating, 100)],
+      ['meter_electricity_hotwater', this._scaled(p.raw_electricity_hotwater, 100)],
+    ];
+    for (const [capability, value] of electricity) {
+      const counted = await this._hardwarePresent(capability, value !== null && value > 0 ? value : 0);
+      await this._setCapabilityConditional(capability, value, counted);
     }
   }
 

@@ -1,0 +1,19 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Electrical Energy Heating",
+    "de": "Stromverbrauch Heizung",
+    "nl": "Stroomverbruik verwarming",
+    "fr": "Consommation électrique chauffage"
+  },
+  "units": {
+    "en": "kWh",
+    "de": "kWh"
+  },
+  "decimals": 2,
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "insights": true,
+  "icon": "/assets/capabilities/energy.svg"
+}

@@ -1,10 +1,10 @@
 {
   "type": "number",
   "title": {
-    "en": "Energy Hot Water",
-    "de": "Energie Brauchwasser",
-    "nl": "Energie warmwater",
-    "fr": "Énergie eau chaude"
+    "en": "Heat Energy Hot Water",
+    "de": "Wärmemenge Warmwasser",
+    "nl": "Warmtehoeveelheid warmwater",
+    "fr": "Quantité de chaleur eau chaude"
   },
   "units": {
     "en": "kWh",

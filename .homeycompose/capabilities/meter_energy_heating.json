@@ -1,10 +1,10 @@
 {
   "type": "number",
   "title": {
-    "en": "Energy Heating",
-    "de": "Energie Heizung",
-    "nl": "Energie verwarming",
-    "fr": "Énergie chauffage"
+    "en": "Heat Energy Heating",
+    "de": "Wärmemenge Heizung",
+    "nl": "Warmtehoeveelheid verwarming",
+    "fr": "Quantité de chaleur chauffage"
   },
   "units": {
     "en": "kWh",
