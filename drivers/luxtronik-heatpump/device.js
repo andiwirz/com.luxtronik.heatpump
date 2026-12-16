@@ -3,7 +3,7 @@
 const { Device } = require('homey');
 const luxtronik = require('../../lib/luxtronik2/luxtronik');
 const {
-  switchoffReason, newestEntry, extendedState, defrostVariant, defrostState, mixerCanCool,
+  switchoffReason, newestEntry, extendedState, effectiveStateCode, powerState, defrostVariant, defrostState, mixerCanCool,
   mixerPresent, solarReading, solarStorageEvidence, controllerConfig, parameterChanges, parameterLabel, plausibleLogEntries, hotWaterEvidence,
   coolingCounterState, coolingCounterRunning, readBack, writeLogLine, errorText, errorHint,
   newErrors, faultyReading, hotWaterTargetParameter, hotWaterMaximum, clampHotWaterTarget, hotWaterDialMaximum,
@@ -140,6 +140,7 @@ class LuxtronikHeatpumpDevice extends Device {
     this._timer        = null;
     this._writeQueue   = Promise.resolve();
     this._lastState    = null;
+    this._lastPowerState = null;
     this._lastPollTime = null;
     this._lastHeatingMode   = null;
     this._lastWarmwaterMode = null;
@@ -573,15 +574,16 @@ class LuxtronikHeatpumpDevice extends Device {
     }
 
     // Leistungssensor sofort aktualisieren ohne auf den nächsten Poll zu warten
-    // _lastState enthält den zuletzt bekannten Status der WP
-    if (newSettings.power_sensor_enabled === true && this._lastState) {
+    // _lastPowerState enthält den zuletzt bekannten Leistungszustand der WP
+    // (Status, bei stehendem Verdichter Stand-by), siehe powerState().
+    if (newSettings.power_sensor_enabled === true && this._lastPowerState) {
       if (!this.hasCapability('measure_power')) {
         try {
           await this.addCapability('measure_power');
           await this.setCapabilityOptions('measure_power', { approximated: true });
         } catch (e) { this.error('addCapability measure_power:', e.message); }
       }
-      const watts = Number(newSettings[`power_${this._lastState}`]) || 0;
+      const watts = Number(newSettings[`power_${this._lastPowerState}`]) || 0;
       await this._setIfValid('measure_power', watts);
     } else if (newSettings.power_sensor_enabled === false && this.hasCapability('measure_power')) {
       try { await this.removeCapability('measure_power'); }
@@ -659,6 +661,10 @@ class LuxtronikHeatpumpDevice extends Device {
           extra.raw_defrost_valve = rawAt(CALCULATIONS.C0037_DEFROST_VALVE);
           extra.raw_pump_flow     = rawAt(CALCULATIONS.C0043_PUMP_FLOW);
           extra.raw_compressor    = rawAt(CALCULATIONS.C0044_COMPRESSOR);
+          // Zweiter Verdichter und Zuheizer, für die Leistungsschätzung,
+          // siehe powerState() in lib/luxtronik-codes.
+          extra.raw_compressor2   = rawAt(CALCULATIONS.C0045_COMPRESSOR2);
+          extra.raw_additional_heater = rawAt(CALCULATIONS.C0048_ADDITIONAL_HEAT_GENERATOR);
           // Estrichprogramm: Stufe und Solltemperatur. Von der Integration
           // nicht benannt, daher die nackten Indizes wie in luxtronik2.
           extra.raw_screed_level  = rawAt(121);
@@ -1128,8 +1134,10 @@ class LuxtronikHeatpumpDevice extends Device {
     }
 
     // ── Wärmepumpen-Status ───────────────────────────────────────────────────
-    // state3 = detaillierter Betriebsstatus; state1 = grober Status (für Fehler)
-    const rawState  = v.heatpump_state3;
+    // state3 = detaillierter Betriebsstatus; state1 = grober Status (für Fehler).
+    // Steht state3 auf Heizbetrieb, entscheidet die Betriebsart WP_BZ_akt
+    // (C0080), siehe effectiveStateCode(): Manche Regler ändern state3 nie.
+    const rawState  = effectiveStateCode(v.heatpump_state3, v.WP_BZ_akt);
     const state1    = v.heatpump_state1;
     let stateSlug = (state1 === HEATPUMP_STATE1_ERROR)
       ? 'off'
@@ -1163,7 +1171,15 @@ class LuxtronikHeatpumpDevice extends Device {
     await this._setIfValid('heatpump_state_string', stateStringVal);
 
     // ── Virtueller Leistungssensor ───────────────────────────────────────────
-    // measure_power wird dynamisch hinzugefügt/entfernt je nach Einstellung
+    // measure_power wird dynamisch hinzugefügt/entfernt je nach Einstellung.
+    // Die Watt folgen dem Verdichter, nicht nur dem Status: Steht er beim
+    // Heizen noch, gilt der Stand-by-Wert, siehe powerState().
+    const powerSlug = powerState(stateSlug, {
+      compressor:       v.raw_compressor,
+      compressor2:      v.raw_compressor2,
+      additionalHeater: v.raw_additional_heater,
+    });
+    this._lastPowerState = powerSlug;
     const powerEnabled = this.getSetting('power_sensor_enabled') === true;
     if (powerEnabled) {
       if (!this.hasCapability('measure_power')) {
@@ -1172,7 +1188,7 @@ class LuxtronikHeatpumpDevice extends Device {
           await this.setCapabilityOptions('measure_power', { approximated: true });
         } catch (e) { this.error('addCapability measure_power:', e.message); }
       }
-      const watts = Number(this.getSetting(`power_${stateSlug}`)) || 0;
+      const watts = Number(this.getSetting(`power_${powerSlug}`)) || 0;
       await this._setIfValid('measure_power', watts);
     } else if (this.hasCapability('measure_power')) {
       try { await this.removeCapability('measure_power'); }
@@ -1202,7 +1218,7 @@ class LuxtronikHeatpumpDevice extends Device {
           this.log(`Energiezähler: Lücke von ${(gapMs / 60000).toFixed(1)} min auf ${(maxGapMs / 60000).toFixed(1)} min begrenzt`);
         }
         const elapsedHours = elapsedMs / 3600000;
-        const watts        = Number(this.getSetting(`power_${stateSlug}`)) || 0;
+        const watts        = Number(this.getSetting(`power_${powerSlug}`)) || 0;
         const kwhIncrement = watts * elapsedHours / 1000;
         const currentKwh   = (await this.getStoreValue('meter_power_kwh')) || 0;
         const newKwh       = Math.round((currentKwh + kwhIncrement) * 10000) / 10000;
@@ -1253,11 +1269,12 @@ class LuxtronikHeatpumpDevice extends Device {
     if (lastError || Array.isArray(v.errors)) {
       await this._showOrClear('error_reason', lastErrorText);
     }
-    // Heizungs-Status – über den Zustandscode (C0119) statt über den Text der
-    // Bibliothek, siehe EXTENDED_STATES in lib/luxtronik-codes.
-    if (typeof v.heatpump_state3 === 'number') {
+    // Heizungs-Status – über den Zustandscode (C0119, bei Heizbetrieb ergänzt
+    // um C0080, siehe oben) statt über den Text der Bibliothek, siehe
+    // EXTENDED_STATES in lib/luxtronik-codes.
+    if (typeof rawState === 'number') {
       const lang = this.homey.i18n.getLanguage();
-      const code = v.heatpump_state3;
+      const code = rawState;
       let heatingLabel = extendedState(code, lang);
 
       if (code === 6 && v.raw_screed_level !== undefined) {

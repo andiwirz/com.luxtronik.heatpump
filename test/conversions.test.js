@@ -143,6 +143,40 @@ test('„Kühlen“ kommt vom Kühlzähler, nicht von der Freigabe', () => {
   assert.match(code, /coolingRuns && code === 0/, 'Heizungsstatus');
 });
 
+test('Status, Heizungsstatus und Leistung lesen denselben Zustandscode', () => {
+  // Statuszeile 3 allein reicht nicht, siehe effectiveStateCode(). Alles, was
+  // am Zustand hängt, muss den ergänzten Code nehmen, nicht v.heatpump_state3.
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const { ROOT } = require('./helpers');
+  const code = fs.readFileSync(path.join(ROOT, 'drivers/luxtronik-heatpump/device.js'), 'utf8')
+    .replace(/\r\n/g, '\n')
+    .replace(/\/\/.*$/gm, '');
+  assert.match(code, /const rawState\s+= effectiveStateCode\(v\.heatpump_state3, v\.WP_BZ_akt\);/);
+  assert.match(code, /HEATPUMP_STATE_MAP\[rawState\]/, 'Status und damit die Leistung');
+  assert.match(code, /const code = rawState;/, 'Heizungsstatus');
+  assert.deepStrictEqual(code.match(/v\.heatpump_state3/g), ['v.heatpump_state3'], 'nirgends sonst direkt');
+});
+
+test('Leistungssensor und Energiezähler rechnen mit dem Verdichterzustand', () => {
+  // Der Status bleibt beim Regler, die Watt folgen dem Verdichter, siehe
+  // powerState(). Beide Stellen, die Watt lesen, und die Einstellungsänderung
+  // müssen denselben Leistungszustand nehmen.
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const { ROOT } = require('./helpers');
+  const code = fs.readFileSync(path.join(ROOT, 'drivers/luxtronik-heatpump/device.js'), 'utf8')
+    .replace(/\r\n/g, '\n')
+    .replace(/\/\/.*$/gm, '');
+  assert.match(code, /extra\.raw_compressor2\s+= rawAt\(CALCULATIONS\.C0045_COMPRESSOR2\)/);
+  assert.match(code, /extra\.raw_additional_heater = rawAt\(CALCULATIONS\.C0048_ADDITIONAL_HEAT_GENERATOR\)/);
+  assert.match(code, /powerState\(stateSlug, \{\s*compressor:\s+v\.raw_compressor,\s*compressor2:\s+v\.raw_compressor2,\s*additionalHeater: v\.raw_additional_heater,\s*\}\)/);
+  assert.strictEqual(code.match(/getSetting\(`power_\$\{powerSlug\}`\)/g).length, 2, 'measure_power und meter_power');
+  assert.doesNotMatch(code, /power_\$\{stateSlug\}/);
+  assert.match(code, /newSettings\[`power_\$\{this\._lastPowerState\}`\]/, 'Einstellungsänderung');
+  assert.match(code, /this\._lastPowerState = powerSlug;/);
+});
+
 test('_coolingRuns: ohne Vergleichswert bleibt die bisherige Anzeige', () => {
   // Nach einem Neustart oder Ausfall fehlt dem Kühlzähler der Vergleichswert.
   // Spränge der Status dann für eine Abfrage auf „Heizen“, feuerten „Status

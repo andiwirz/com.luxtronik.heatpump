@@ -21,6 +21,54 @@ test('extendedState deckt jeden Zustandscode ab, den die Bibliothek kennt', () =
   }
 });
 
+test('steht die Statuszeile 3 auf Heizbetrieb, entscheidet die Betriebsart', () => {
+  // Forum, Ronald: Statuszeile 3 (C0119) stand bei jedem Zustand auf 0, nur die
+  // Betriebsart C0080 wechselte. Status und Heizungsstatus zeigten zwei Monate
+  // "Heizen", die Leistungsschätzung blieb auf dem Heizwert statt 45 W Stand-by.
+  const { effectiveStateCode } = codes;
+  assert.strictEqual(effectiveStateCode(0, 5), 1, 'keine Anforderung');
+  assert.strictEqual(effectiveStateCode(0, 0), 0, 'Heizen');
+  assert.strictEqual(effectiveStateCode(0, 1), 5, 'Warmwasser');
+  // Jede Betriebsart hat einen Code mit Text.
+  for (let mode = 0; mode <= 7; mode++) {
+    assert.ok(codes.extendedState(effectiveStateCode(0, mode), 'en'), `Betriebsart ${mode}`);
+  }
+  assert.strictEqual(effectiveStateCode(0, 4), 7, 'Abtauen');
+  assert.strictEqual(effectiveStateCode(0, 7), 10, 'Kühlen');
+  // Meldet C0119 etwas Genaueres, bleibt es dabei: Schaltspielzeit,
+  // Zusatzheizung, Pumpenvorlauf sagt die Betriebsart nicht.
+  assert.strictEqual(effectiveStateCode(3, 5), 3);
+  assert.strictEqual(effectiveStateCode(17, 0), 17);
+  assert.strictEqual(effectiveStateCode(8, 0), 8);
+  // Ohne Betriebsart wie bisher; ohne C0119 trägt die Betriebsart allein.
+  assert.strictEqual(effectiveStateCode(0, undefined), 0);
+  assert.strictEqual(effectiveStateCode(0, 99), 0, 'unbekannte Betriebsart');
+  assert.strictEqual(effectiveStateCode(undefined, 5), 1);
+  assert.strictEqual(effectiveStateCode(undefined, undefined), undefined);
+});
+
+test('die Leistungsschätzung folgt dem Verdichter, nicht nur dem Status', () => {
+  // Forum, Ronald: Der Regler stand nach "keine Anforderung" eine halbe bis
+  // ganze Stunde auf Heizen, bevor der Verdichter anlief. Der Zähler zeigte
+  // ~47 W, die App den vollen Heizwert.
+  const { powerState } = codes;
+  const idle = { compressor: 0, compressor2: 0, additionalHeater: 0 };
+  for (const slug of ['heating', 'hotwater', 'swimming', 'cooling']) {
+    assert.strictEqual(powerState(slug, idle), 'standby', `${slug}, Verdichter steht`);
+    assert.strictEqual(powerState(slug, { ...idle, compressor: 1 }), slug, `${slug}, Verdichter läuft`);
+  }
+  // Zweiter Verdichter oder Zuheizer heizt: Leistung des Zustands.
+  assert.strictEqual(powerState('heating', { ...idle, compressor2: 1 }), 'heating');
+  assert.strictEqual(powerState('hotwater', { ...idle, additionalHeater: 1 }), 'hotwater');
+  // Meldet der Regler den Verdichter nicht, bleibt alles wie bisher.
+  assert.strictEqual(powerState('heating', {}), 'heating');
+  assert.strictEqual(powerState('heating'), 'heating');
+  // Wo der Verdichter aus Prinzip steht oder nicht zählt, bleibt der Zustand.
+  for (const slug of ['defrost', 'provider_lock', 'external', 'standby', 'off', 'unknown']) {
+    assert.strictEqual(powerState(slug, idle), slug, slug);
+  }
+});
+
 test('extendedState: unbekannter Code ergibt null statt eines Platzhalters', () => {
   // Der Aufrufer erkennt daran, dass er auf den Bibliothekstext zurückfallen muss.
   assert.strictEqual(codes.extendedState(99, 'de'), null);

@@ -718,6 +718,7 @@
       <div class="func-head"><span class="func-head-icon">📊</span><span class="func-head-title"><span data-lang="de">Wie funktioniert es?</span><span data-lang="en">How does it work?</span></span></div>
       <div class="func-body">
         <p><span data-lang="de">Da der Controller keinen elektrischen Verbrauch misst, schätzt die App anhand des Betriebszustands. Du konfigurierst einen Watt-Wert pro Status.</span><span data-lang="en">Since the controller does not measure electrical consumption, the app estimates based on operating state. Configure a watt value per state.</span></p>
+        <p><span data-lang="de">Die Watt folgen dem Verdichter: Steht er im Heiz-, Warmwasser-, Schwimmbad- oder Kühlbetrieb noch still, gilt der Standby-Wert. Der Regler schaltet oft schon auf Heizen, bevor der Verdichter anläuft.</span><span data-lang="en">The watts follow the compressor: while it is still off in heating, hot water, pool or cooling mode, the standby value applies. The controller often switches to heating before the compressor starts.</span></p>
         <ul class="func-steps">
           <li><span class="step-num">1</span><span data-lang="de">Leistungssensor aktivieren und Watt-Werte konfigurieren</span><span data-lang="en">Enable power sensor and configure watt values</span></li>
           <li><span class="step-num">2</span><span data-lang="de"><strong>measure_power (W)</strong> erscheint auf der Gerätekachel</span><span data-lang="en"><strong>measure_power (W)</strong> appears on the device tile</span></li>
@@ -1120,7 +1121,11 @@
     hours_cooling:                          'measure_hours_cooling',
     FreigabKuehl:                           'cooling_operation_mode (enable flag)',
     raw_hours_cooling:                      'heatpump_state (cooling while rising)',
-    heatpump_state3:                        'heatpump_state (via map)',
+    raw_compressor:                         'measure_power, meter_power (0 = standby value), heating_state_string (defrost)',
+    raw_compressor2:                        'measure_power, meter_power (1 = value of the state)',
+    raw_additional_heater:                  'measure_power, meter_power (1 = value of the state)',
+    heatpump_state3:                        'heatpump_state, heating_state_string (via map)',
+    WP_BZ_akt:                              'heatpump_state, heating_state_string (when heatpump_state3 = 0)',
     heatpump_state1:                        'alarm_generic (error flag)',
     heatpump_extendet_state_string:         'heating_state_string',
     opStateHotWaterString:                  'hotwater_state_string',
