@@ -1,6 +1,6 @@
 {
   "name": "com.luxtronik.heatpump",
-  "version": "2.1.26",
+  "version": "2.1.27",
   "description": "Luxtronik Heat Pump for Homey",
   "main": "app.js",
   "scripts": {
