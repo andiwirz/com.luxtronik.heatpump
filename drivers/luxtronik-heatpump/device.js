@@ -1161,7 +1161,11 @@ class LuxtronikHeatpumpDevice extends Device {
         // Fehlt die Sprache, Englisch statt des internen Namens ("heating").
         const labels = STATE_TIMELINE_LABELS[stateSlug] || {};
         const stateLabel = labels[this.homey.i18n.getLanguage()] || labels.en || stateSlug;
-        await this._notify(this._tl(`🔄 Betriebsart: ${stateLabel}`, `🔄 State: ${stateLabel}`));
+        // Abschaltbar (Forum, Ronald): Statuswechsel kommen bei jedem Takt.
+        // Fehlt die Einstellung (Gerät älter als sie), bleibt es wie bisher an.
+        if (this.getSetting('timeline_state_changes') !== false) {
+          await this._notify(this._tl(`🔄 Betriebsart: ${stateLabel}`, `🔄 State: ${stateLabel}`));
+        }
       }
       this._lastState = stateSlug;
     }

@@ -1,7 +1,7 @@
 {
   "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
   "id": "com.luxtronik.heatpump",
-  "version": "2.1.27",
+  "version": "2.1.28",
   "compatibility": ">=5.0.0",
   "sdk": 3,
   "name": {
@@ -2436,6 +2436,23 @@
                 "de": "Zeigt einen Aktualisieren-Button auf der Gerätekachel, der sofort eine neue Abfrage der Wärmepumpendaten auslöst.",
                 "nl": "Toont een knop Vernieuwen op de apparaattegel, die de gegevens van de warmtepomp meteen opnieuw uitleest.",
                 "fr": "Affiche un bouton Actualiser sur la tuile de l'appareil, qui relit immédiatement les données de la pompe à chaleur."
+              }
+            },
+            {
+              "id": "timeline_state_changes",
+              "type": "checkbox",
+              "label": {
+                "en": "State changes in the timeline",
+                "de": "Statuswechsel in der Timeline",
+                "nl": "Statuswijzigingen in de tijdlijn",
+                "fr": "Changements d'état dans la timeline"
+              },
+              "value": true,
+              "hint": {
+                "en": "Writes every change of the heat pump state (heating, standby, hot water …) to the Homey timeline. Errors, thermal disinfection, hot water boost and changes of the heating, hot water and cooling mode are always written. The 'Heat pump state changed' trigger works either way.",
+                "de": "Schreibt jeden Wechsel des Wärmepumpen-Status (Heizen, Standby, Warmwasser …) in die Homey-Timeline. Fehler, thermische Desinfektion, Schnellladung und Wechsel der Betriebsart von Heizung, Warmwasser und Kühlung erscheinen immer. Der Auslöser 'Wärmepumpen-Status geändert' funktioniert in beiden Fällen.",
+                "nl": "Schrijft elke wijziging van de warmtepompstatus (verwarmen, stand-by, warm water …) naar de Homey-tijdlijn. Storingen, thermische desinfectie, warmwater boost en wijzigingen van de bedrijfsmodus van verwarming, warm water en koeling verschijnen altijd. De trigger 'Warmtepompstatus gewijzigd' werkt in beide gevallen.",
+                "fr": "Inscrit chaque changement d'état de la pompe à chaleur (chauffage, veille, eau chaude …) dans la timeline Homey. Les erreurs, la désinfection thermique, le boost eau chaude et les changements de mode du chauffage, de l'eau chaude et du rafraîchissement apparaissent toujours. Le déclencheur « État pompe à chaleur modifié » fonctionne dans les deux cas."
               }
             }
           ]

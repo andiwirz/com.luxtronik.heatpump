@@ -158,6 +158,28 @@ test('Status, Heizungsstatus und Leistung lesen denselben Zustandscode', () => {
   assert.deepStrictEqual(code.match(/v\.heatpump_state3/g), ['v.heatpump_state3'], 'nirgends sonst direkt');
 });
 
+test('Statuswechsel in der Timeline lassen sich abschalten, der Auslöser nicht', () => {
+  // Forum, Ronald: Die Statuswechsel füllten die Timeline. Abgeschaltet wird
+  // nur die Meldung; der Auslöser feuert weiter. Geräte von vor der
+  // Einstellung haben den Wert nicht und behalten die Meldungen.
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const { ROOT } = require('./helpers');
+  const code = fs.readFileSync(path.join(ROOT, 'drivers/luxtronik-heatpump/device.js'), 'utf8')
+    .replace(/\r\n/g, '\n')
+    .replace(/\/\/.*$/gm, '');
+  const start = code.indexOf('if (stateSlug !== this._lastState) {');
+  const block = code.slice(start, code.indexOf('this._lastState = stateSlug;', start));
+  assert.match(block, /_triggerStateChanged\.trigger\(/);
+  assert.ok(block.indexOf('_triggerStateChanged') < block.indexOf('timeline_state_changes'), 'Auslöser vor der Abfrage');
+  assert.match(block, /if \(this\.getSetting\('timeline_state_changes'\) !== false\) \{\s*await this\._notify\(this\._tl\(`🔄 Betriebsart/);
+  // Nur diese eine Meldung hängt an der Einstellung.
+  assert.strictEqual(code.match(/timeline_state_changes/g).length, 1);
+  const drv = require('../drivers/luxtronik-heatpump/driver.compose.json');
+  const setting = drv.settings.flatMap((g) => g.children || [g]).find((s) => s.id === 'timeline_state_changes');
+  assert.strictEqual(setting && setting.value, true, 'standardmässig an');
+});
+
 test('Leistungssensor und Energiezähler rechnen mit dem Verdichterzustand', () => {
   // Der Status bleibt beim Regler, die Watt folgen dem Verdichter, siehe
   // powerState(). Beide Stellen, die Watt lesen, und die Einstellungsänderung
